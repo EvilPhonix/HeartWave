@@ -1,0 +1,76 @@
+{
+  "expo": {
+    "name": "LoveAlarm",
+    "slug": "lovealarm",
+    "scheme": "lovealarm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lovealarm.nearby",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "LoveAlarm uses Bluetooth to find people near you and ring when someone who likes you is close.",
+        "NSPhotoLibraryUsageDescription": "LoveAlarm uses a photo you choose for your nearby profile."
+      }
+    },
+    "android": {
+      "package": "com.lovealarm.nearby",
+      "icon": "./assets/icon.png",
+      "adaptiveIcon": {
+        "backgroundColor": "#00D2E3",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-ble-kit",
+        {
+          "bluetoothAlwaysPermission": "LoveAlarm uses Bluetooth to find people near you and ring when someone who likes you is close.",
+          "android": {
+            "advertise": true,
+            "requireBleHardware": true,
+            "neverForLocation": true
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LoveAlarm uses a photo you choose for your nearby profile.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#00B9C8",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
