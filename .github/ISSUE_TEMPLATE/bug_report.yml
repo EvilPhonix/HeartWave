@@ -1,0 +1,63 @@
+name: Bug report
+description: Report a reproducible LoveAlarm issue.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you observed.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that led to the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: phone-model
+    attributes:
+      label: Phone model
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: devices-in-range
+    attributes:
+      label: How many LoveAlarm devices were in range?
+    validations:
+      required: true
+  - type: textarea
+    id: demo-behavior
+    attributes:
+      label: Does Demo mode behave correctly?
+      description: Include what you tried and what happened.
+    validations:
+      required: true
+  - type: checkboxes
+    id: device-confirmation
+    attributes:
+      label: Device confirmation
+      options:
+        - label: I am testing on a real device, not Expo Go.
+          required: true
