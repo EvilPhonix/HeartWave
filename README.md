@@ -7,6 +7,10 @@
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-green" alt="Android 8.0+">
 </p>
 
+<p align="center">
+  <img src="./docs/hero.png" alt="LoveAlarm home screen — an offline Bluetooth dating alarm" width="100%" />
+</p>
+
 > **Privacy notice for version 1.0.0:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
 
 ## Download
@@ -57,6 +61,12 @@ profile or likes.
   before it is ever transmitted.
 - **Demo mode** — one-phone simulation of nearby people, secret likes, a mutual
   match, and a test alarm.
+
+## Screens
+
+<p align="center">
+  <img src="./docs/screens.png" alt="Nearby, Likes, Profile and Settings screens" width="100%" />
+</p>
 
 ## Important limitations
 
@@ -155,6 +165,12 @@ to preview the full alarm experience on one phone.
 
 ## How it works
 
+### How the phones talk
+
+<p align="center">
+  <img src="./docs/protocol.png" alt="LoveAlarm BLE service and the seven-step sync loop" width="100%" />
+</p>
+
 ### Identity and privacy
 
 Each install creates a random stable `userId` with `expo-crypto` and stores it
@@ -200,6 +216,10 @@ Successful syncs are rate-limited to ~10s per peer; failures back off to ~25s.
 Encounter state is deduplicated by stable `userId`.
 
 ### Alarm policy
+
+<p align="center">
+  <img src="./docs/alarm-policy.png" alt="When the alarm rings: first sighting, silence while nearby, 75 second re-entry gap, rings again on return" width="100%" />
+</p>
 
 `src/core/likes.ts` defines the policy:
 
@@ -310,3 +330,7 @@ Released under the [MIT License](./LICENSE).
 ## Disclaimer
 
 LoveAlarm is a hobby and experimental project provided without warranty. Bluetooth LE peers are not cryptographically authenticated, and the current protocol can share identity/profile details before a mutual like.
+
+<p align="center">
+  <a href="./docs/poster.png"><img src="./docs/poster.png" alt="LoveAlarm poster" width="45%" /></a>
+</p>
