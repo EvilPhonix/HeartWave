@@ -1,12 +1,13 @@
 # LoveAlarm — GitHub Actions CI/CD
-# Builds a preview APK on every push to main and uploads it as an artifact.
-# No local JDK / Android SDK / EAS login needed — runs entirely in GitHub's cloud.
+# Builds a preview APK on manual dispatch and uploads it as an artifact.
+# Requires the EXPO_TOKEN repository secret; do not commit the token.
 
 name: LoveAlarm Preview APK
 
 on:
-  push:
-    branches: [main]
+  # Enable push builds only after EXPO_TOKEN is configured in repository secrets.
+  # push:
+  #   branches: [main]
   workflow_dispatch: {}
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
         run: npm i -g eas-cli@latest
 
       - name: Configure EAS project
-        run: eas build:configure --platform android --non-interactive
+        run: eas build:configure --platform android
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 

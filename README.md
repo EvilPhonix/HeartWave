@@ -142,6 +142,10 @@ Or build in the cloud with EAS:
 npx eas-cli@latest build --profile development --platform android
 ```
 
+The GitHub Actions preview APK workflow is manual. To use it, add `EXPO_TOKEN`
+as a repository Actions secret, then run **LoveAlarm Preview APK** from the
+Actions tab. Never commit the token.
+
 ### Install or update the APK
 
 Every APK produced from this repo uses the same application id

@@ -228,13 +228,15 @@ or *end-to-end private* in future edits.
 
 ## 2. Update the release
 
-Keep the existing **1.0.0** release (“LoveAlarm 1.0.0 — first public APK”); the new
-APK replaces that install in place, so both assets are meaningful.
+Keep the existing **1.0.0** release (“LoveAlarm 1.0.0 — first public APK”). The
+1.1.0 APK has the same application ID, but Android requires a matching signing
+certificate to update an installed copy; this build's certificate was not
+independently compared with 1.0.0.
 
 1. **Releases → Draft a new release**
 2. Tag `v1.1.0`, target `main`, title `LoveAlarm 1.1.0 — Android`
 3. Attach `C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk`
-4. Copy the notes below, publish
+4. Publish using the accurate notes below
 
 ```text
 LoveAlarm 1.1.0 — offline, nearby-only likes, now with pocket mode.
@@ -265,20 +267,10 @@ before a mutual like. The app masks one-sided likes; it does not encrypt the
 profile exchange.
 ```
 
-With the GitHub CLI (notes also saved at
-`C:\LoveAlarmBuild\release-notes-1.1.0.md`):
-
-```powershell
-gh release create v1.1.0 "C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk" `
-  --title "LoveAlarm 1.1.0 — Android" `
-  --notes-file C:\LoveAlarmBuild\release-notes-1.1.0.md
-```
-
-Optional, because the zip is git-ignored:
-
-```powershell
-gh release upload v1.1.0 "D:\LoveAlarm\LoveAlarm marketing.zip"
-```
+The prepared marketing ZIP was not attached: its embedded `POSTS.md` still says
+the photo is sent on every sync, while the app requests a missing or outdated
+profile. The original archive was left unchanged; attach only a corrected
+archive.
 
 The README's download table links to `releases/latest`, which now resolves to
 1.1.0 once it is published; the table also lists 1.0.0 for history.
@@ -303,8 +295,9 @@ The README's download table links to `releases/latest`, which now resolves to
 
 ## 4. GitHub Actions
 
-Only `.github/workflows/build-apk.yml` exists; it builds an EAS preview APK on
-push to `main`.
+Only `.github/workflows/build-apk.yml` exists; it builds an EAS preview APK
+through `workflow_dispatch`. Push builds stay disabled until `EXPO_TOKEN` is
+configured in repository Actions secrets.
 
 - Needs the repository secret **`EXPO_TOKEN`** (Settings → Secrets and variables
   → Actions). Without it, `eas build:configure` fails with "An Expo user account
@@ -314,8 +307,10 @@ push to `main`.
 - If the project was never linked, run `npx eas-cli@latest build:configure` once
   locally, commit the `extra.eas.projectId` it adds to `app.json`, and push.
 
-The first push after this change triggers a build; a green run is the cheapest
-proof that the 1.1.0 source set configures cleanly.
+After setting the secret, dispatch the workflow manually and verify the run.
+The first push's workflow attempt failed because `eas build:configure` rejected
+`--non-interactive`; that flag has been removed. The run did not reach EAS
+authentication, and no new run has been claimed as successful.
 
 ---
 
