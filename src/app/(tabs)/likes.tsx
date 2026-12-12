@@ -229,8 +229,8 @@ export default function LikesScreen() {
         <View style={styles.privacyNote}>
           <Ionicons name="lock-closed-outline" size={14} color={colors.textDim} />
           <Text style={styles.privacyText}>
-            A one-sided like never shows a name or photo to the other person. Only a mutual
-            match reveals both.
+            A one-sided like stays masked on the other phone. Only a mutual match
+            reveals both of you in the app.
           </Text>
         </View>
       </Sheet>

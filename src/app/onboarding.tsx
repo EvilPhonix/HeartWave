@@ -175,7 +175,7 @@ export default function OnboardingScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {Platform.OS === 'web' ? (
             <Text style={styles.webNote}>
-              Bluetooth discovery needs the iOS or Android development app. You can still
+              Bluetooth discovery needs the LoveAlarm Android app. You can still
               explore Demo mode after setup.
             </Text>
           ) : null}
@@ -192,7 +192,7 @@ export default function OnboardingScreen() {
         <View style={styles.privacyRow}>
           <Ionicons name="shield-checkmark-outline" size={14} color="rgba(255, 255, 255, 0.8)" />
           <Text style={styles.privacy}>
-            People who like you stay anonymous until you both choose each other.
+            The app keeps one-sided likes masked until you both choose each other.
           </Text>
         </View>
 

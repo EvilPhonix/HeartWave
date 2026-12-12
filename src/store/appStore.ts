@@ -138,6 +138,7 @@ export const useAppStore = create<AppState>()(
         sound: true,
         vibration: true,
         demoMode: false,
+        backgroundAlerts: false,
       },
       ble: initialBleStatus,
       activeAlarm: null,

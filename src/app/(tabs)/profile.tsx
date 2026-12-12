@@ -226,10 +226,10 @@ export default function ProfileScreen() {
                 <Ionicons name="shield-checkmark-outline" size={18} color={colors.success} />
               </View>
               <View style={styles.privacyCopy}>
-                <Text style={styles.privacyTitle}>A quiet kind of private</Text>
+                <Text style={styles.privacyTitle}>What leaves this phone</Text>
                 <Text style={styles.privacyText}>
-                  Your name, resized photo, and whether you liked someone are the only
-                  things another phone can receive.
+                  Nearby LoveAlarm phones can receive your name, your resized photo, and
+                  whether you liked them. Nothing goes to a server.
                 </Text>
               </View>
             </View>
@@ -289,7 +289,7 @@ export default function ProfileScreen() {
                 placeholderTextColor={colors.textDim}
               />
               <Text style={styles.inputHint}>
-                Nearby phones see this name when you match.
+                Nearby phones receive this name over Bluetooth.
               </Text>
             </View>
 

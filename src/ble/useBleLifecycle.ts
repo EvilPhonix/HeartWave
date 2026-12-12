@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { startBle, stopBle } from '@/ble/bleEngine';
+import { setPocketMode, startBle, stopBle } from '@/ble/bleEngine';
 import { useStoreHydrated } from '@/hooks/useStoreHydrated';
 import { useAppStore } from '@/store/appStore';
 
 /**
- * The MVP only discovers people while LoveAlarm is open and in the foreground.
- * Leaving the app stops the radio work instead of pretending to scan in the
- * background.
+ * Without pocket mode the radio work only runs while LoveAlarm is open in the
+ * foreground. With it on (Android), an anchored connection keeps a foreground
+ * service alive so the scan and the alarm survive a locked screen.
  */
 export function useBleLifecycle(): void {
   const hydrated = useStoreHydrated();
   const profileId = useAppStore((state) => state.profile?.userId ?? null);
   const demoMode = useAppStore((state) => state.settings.demoMode);
+  const backgroundAlerts = useAppStore((state) => state.settings.backgroundAlerts);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+
+  const pocketEnabled =
+    backgroundAlerts && Platform.OS === 'android' && Boolean(profileId) && !demoMode;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -28,7 +32,14 @@ export function useBleLifecycle(): void {
       return;
     }
 
-    if (!appActive || !profileId || demoMode) {
+    setPocketMode(pocketEnabled);
+
+    if (!profileId || demoMode) {
+      void stopBle();
+      return;
+    }
+
+    if (!appActive && !pocketEnabled) {
       void stopBle();
       return;
     }
@@ -36,5 +47,5 @@ export function useBleLifecycle(): void {
     void startBle().catch(() => {
       // startBle already publishes a user-facing status; no unhandled rejection.
     });
-  }, [appActive, demoMode, hydrated, profileId]);
+  }, [appActive, demoMode, hydrated, pocketEnabled, profileId]);
 }

@@ -114,7 +114,7 @@ describe('incoming like privacy', () => {
     const demo = received({ userId: 'demo-mina', lastSeenAt: 0 });
     const view = getIncomingLikeViews(
       state({
-        settings: { sound: true, vibration: true, demoMode: true },
+        settings: { sound: true, vibration: true, demoMode: true, backgroundAlerts: false },
         received: { 'demo-mina': demo },
       }),
       NOW

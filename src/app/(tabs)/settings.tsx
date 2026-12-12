@@ -3,8 +3,9 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { prepareAlarmNotifications } from '@/alarm/notifications';
 import { restartBle } from '@/ble/bleEngine';
 import { useNow } from '@/hooks/useNow';
 import { useAppStore } from '@/store/appStore';
@@ -32,6 +33,9 @@ export default function SettingsScreen() {
   const simulateRing = useAppStore((state) => state.simulateRing);
   const resetProfile = useAppStore((state) => state.resetProfile);
   const [resetOpen, setResetOpen] = useState(false);
+  const [pocketBusy, setPocketBusy] = useState(false);
+  const [pocketNote, setPocketNote] = useState<string | null>(null);
+  const pocketSupported = Platform.OS === 'android';
 
   const status = settings.demoMode
     ? { label: 'Demo mode', tone: 'warning' as const }
@@ -55,6 +59,33 @@ export default function SettingsScreen() {
   const handleDemo = (enabled: boolean) => {
     setDemoMode(enabled);
     void Haptics.selectionAsync().catch(() => undefined);
+  };
+
+  const handleBackgroundAlerts = async (enabled: boolean) => {
+    if (!enabled) {
+      setPocketNote(null);
+      setSetting('backgroundAlerts', false);
+      return;
+    }
+    setPocketBusy(true);
+    try {
+      const permission = await prepareAlarmNotifications();
+      if (permission === 'granted') {
+        setPocketNote(
+          'Android shows an ongoing “listening” notification once a nearby phone is in range.'
+        );
+        setSetting('backgroundAlerts', true);
+        return;
+      }
+      setPocketNote(
+        permission === 'unsupported'
+          ? 'Pocket mode needs the Android app.'
+          : 'Notifications are blocked. Allow them in system settings, then try again.'
+      );
+      setSetting('backgroundAlerts', false);
+    } finally {
+      setPocketBusy(false);
+    }
   };
 
   const handleReset = () => {
@@ -116,7 +147,9 @@ export default function SettingsScreen() {
                   ? 'Real Bluetooth scanning and advertising are off until Demo mode is disabled.'
                   : ble.error ??
                     (ble.phase === 'active'
-                      ? 'Bluetooth is scanning for LoveAlarm services and making you discoverable.'
+                      ? settings.backgroundAlerts
+                        ? 'Pocket mode keeps the Bluetooth radio running with the screen off.'
+                        : 'Bluetooth is scanning for LoveAlarm services and making you discoverable.'
                       : 'LoveAlarm reads people nearby only while this app is open in the foreground.')}
               </Text>
             </View>
@@ -152,10 +185,15 @@ export default function SettingsScreen() {
           ) : null}
 
           <View style={styles.foregroundNote}>
-            <Ionicons name="moon-outline" size={14} color={colors.warning} />
+            <Ionicons
+              name={settings.backgroundAlerts ? 'notifications' : 'moon-outline'}
+              size={14}
+              color={settings.backgroundAlerts ? colors.success : colors.warning}
+            />
             <Text style={styles.foregroundText}>
-              Background discovery is not in this MVP. Locking the phone or leaving the app
-              stops scanning, advertising, and alarms.
+              {settings.backgroundAlerts
+                ? 'Pocket mode is on. Locking the phone keeps listening while a nearby phone is in range; likes arrive as notifications.'
+                : 'Locking the phone or leaving the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to keep listening.'}
             </Text>
           </View>
         </View>
@@ -177,6 +215,20 @@ export default function SettingsScreen() {
             value={settings.vibration}
             onChange={(value) => setSetting('vibration', value)}
           />
+          <Divider />
+          <SettingRow
+            icon="notifications-outline"
+            title="Ring in your pocket"
+            description={
+              pocketSupported
+                ? 'Keeps Bluetooth listening with the screen off and posts a notification when someone likes you.'
+                : 'Android only. Without it, locking the phone stops scanning.'
+            }
+            value={settings.backgroundAlerts}
+            onChange={(value) => void handleBackgroundAlerts(value)}
+            disabled={!pocketSupported || pocketBusy || settings.demoMode}
+          />
+          {pocketNote ? <Text style={styles.pocketNote}>{pocketNote}</Text> : null}
           <Divider />
           <View style={styles.previewRow}>
             <View style={styles.previewCopy}>
@@ -235,7 +287,7 @@ export default function SettingsScreen() {
           <InfoRow
             icon="lock-closed-outline"
             title="Mutual reveal"
-            text="A one-sided like appears here as an anonymous heart. Names and photos appear on this Likes screen only after a mutual like."
+            text="A one-sided like appears here as a masked heart. The app shows names and photos on this Likes screen only after a mutual like."
           />
           <Divider />
           <InfoRow
@@ -262,7 +314,7 @@ export default function SettingsScreen() {
         <View style={styles.about}>
           <Text style={styles.aboutTitle}>LoveAlarm</Text>
           <Text style={styles.aboutText}>
-            Fully offline nearby likes · MVP build 1.0.0{'\n'}
+            Fully offline nearby likes · build 1.1.0{'\n'}
             Bluetooth discovery and sound are best effort and depend on your device and
             system silent mode.
           </Text>
@@ -456,6 +508,14 @@ const styles = StyleSheet.create({
     fontSize: 10.4,
     lineHeight: 16,
     flex: 1,
+  },
+  pocketNote: {
+    color: colors.textDim,
+    fontFamily: fonts.body,
+    fontSize: 10.4,
+    lineHeight: 16,
+    paddingBottom: 12,
+    paddingHorizontal: 2,
   },
   group: {
     borderRadius: 22,

@@ -86,7 +86,7 @@ beforeEach(() => {
     likes: {},
     received: {},
     peers: {},
-    settings: { sound: true, vibration: true, demoMode: false },
+    settings: { sound: true, vibration: true, demoMode: false, backgroundAlerts: false },
     activeAlarm: null,
     alarmQueue: [],
     syncEpoch: 0,

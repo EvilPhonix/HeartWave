@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Animated,
+  AppState,
   Modal,
   Platform,
   Pressable,
@@ -31,7 +32,7 @@ export function AlarmOverlay() {
   const soundEnabled = useAppStore((state) => state.settings.sound);
   const vibrationEnabled = useAppStore((state) => state.settings.vibration);
   const dismissAlarm = useAppStore((state) => state.dismissAlarm);
-  const player = useAudioPlayer(require('../../assets/sounds/love-alarm.mp3'));
+  const player = useAudioPlayer(require('../../assets/sounds/love_alarm.mp3'));
   const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -60,6 +61,13 @@ export function AlarmOverlay() {
     let cancelled = false;
 
     if (!alarm || !soundEnabled) {
+      player.pause();
+      return;
+    }
+
+    // With the app in the background the notification owns the sound; two
+    // players at once would double the chime.
+    if (AppState.currentState !== 'active') {
       player.pause();
       return;
     }
@@ -97,6 +105,12 @@ export function AlarmOverlay() {
 
   useEffect(() => {
     if (!alarm || !vibrationEnabled) {
+      return;
+    }
+
+    // The notification's own vibration handles the pocket case; doubling it
+    // here would buzz twice for the same like.
+    if (AppState.currentState !== 'active') {
       return;
     }
 
@@ -151,7 +165,7 @@ export function AlarmOverlay() {
     : 'Someone nearby likes you';
   const description = alarm.mutual
     ? 'You both chose each other. Say hello while you are still close.'
-    : 'Names and photos stay private until you like them back.';
+    : 'The app keeps one-sided admirers masked until you like them back.';
 
   return (
     <Modal

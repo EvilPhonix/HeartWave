@@ -116,21 +116,21 @@ export function NearbySheet({
             ) : null}
 
             <View style={styles.summaryRow}>
-              <View>
+              <View style={styles.summaryCell}>
                 <Text style={styles.summaryValue}>{peers.length}</Text>
                 <Text style={styles.summaryLabel}>
                   {peers.length === 1 ? 'person around' : 'people around'}
                 </Text>
               </View>
               <View style={styles.summaryDivider} />
-              <View>
+              <View style={styles.summaryCell}>
                 <Text style={[styles.summaryValue, styles.summaryRose]}>{incomingCount}</Text>
                 <Text style={styles.summaryLabel}>
                   {incomingCount === 1 ? 'nearby like' : 'nearby likes'}
                 </Text>
               </View>
               <View style={styles.summaryDivider} />
-              <View>
+              <View style={styles.summaryCell}>
                 <Text style={[styles.summaryValue, styles.summaryTeal]}>{mutualCount}</Text>
                 <Text style={styles.summaryLabel}>
                   {mutualCount === 1 ? 'mutual match' : 'mutual matches'}
@@ -246,8 +246,8 @@ export function NearbySheet({
                 <Text style={styles.manageTitle}>See who likes you</Text>
                 <Text style={styles.manageText}>
                   {incomingCount > 0
-                    ? `${incomingCount} ${incomingCount === 1 ? 'heart is' : 'hearts are'} close · identities stay hidden until you match`
-                    : 'Anonymous hearts will appear here as people nearby like you'}
+                    ? `${incomingCount} ${incomingCount === 1 ? 'heart is' : 'hearts are'} close · identities are not shown until you match`
+                    : 'Masked hearts will appear here as people nearby like you'}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={17} color={colors.textDim} />
@@ -256,8 +256,8 @@ export function NearbySheet({
             <View style={styles.privacy}>
               <Ionicons name="lock-closed-outline" size={14} color={colors.textDim} />
               <Text style={styles.privacyText}>
-                A one-sided like never shows your name or photo to the other person. Only a
-                mutual match reveals both of you.
+                A one-sided like stays masked on the other phone. Only a mutual match
+                reveals both of you in the app.
               </Text>
             </View>
           </ScrollView>
@@ -371,6 +371,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginBottom: 14,
     ...shadow.card,
+  },
+  summaryCell: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 4,
   },
   summaryValue: {
     color: colors.text,

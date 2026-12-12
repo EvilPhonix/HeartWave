@@ -60,7 +60,7 @@ export default function ManageLikesScreen() {
     <Screen bottomPadding={0}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.kicker}>PRIVATE LIKES</Text>
+          <Text style={styles.kicker}>ONE-SIDED LIKES</Text>
           <Text style={styles.title}>Who likes you</Text>
         </View>
         <IconButton icon="close" label="Close" onPress={() => router.back()} />

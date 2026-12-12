@@ -63,6 +63,8 @@ export interface AppSettings {
   sound: boolean;
   vibration: boolean;
   demoMode: boolean;
+  /** Keep the Bluetooth radio running with the screen off (Android pocket mode). */
+  backgroundAlerts: boolean;
 }
 
 export type BlePhase =

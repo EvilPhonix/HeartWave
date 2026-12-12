@@ -1,12 +1,12 @@
-# LoveAlarm preview APK build
-# Manual runs require EXPO_TOKEN to be configured in repository secrets.
+# LoveAlarm — GitHub Actions CI/CD
+# Builds a preview APK on every push to main and uploads it as an artifact.
+# No local JDK / Android SDK / EAS login needed — runs entirely in GitHub's cloud.
 
 name: LoveAlarm Preview APK
 
 on:
-  # Push builds are disabled until EXPO_TOKEN is configured as a repository secret.
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch: {}
 
 permissions:
@@ -23,10 +23,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node 20
+      - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
