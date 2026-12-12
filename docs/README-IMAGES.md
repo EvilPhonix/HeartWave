@@ -12,7 +12,10 @@ and in GitHub's zoomed image view.
 | `protocol.png` | 3200 × 1960 | README "How the phones talk" section |
 | `alarm-policy.png` | 3200 × 1280 | README alarm-policy section |
 | `poster.png` | 3200 × 4526 | Printable poster / A3-A4 handout |
-| `screenshots/01…06-*.png` | 1170 × 2532 | Individual screens for issues, PRs, release notes |
+| `screenshots/01…08-*.png` | 1170 × 2532 | Individual screens for issues, PRs, release notes |
+
+All of these are Android-first: the poster, hero and social preview carry the
+"Android 8.0+" label, and `07-pocket.png` shows the **Ring in your pocket** row.
 
 > The people shown (Mina Park, Jae Lee, Sora Kim, Alex Rivera, Yuna Choi, "Ava") are the demo
 > personas the app ships with, not real users. No real profile data appears in any image.
@@ -33,7 +36,7 @@ Screens section (after "What it does"):
 ## Screens
 
 <p align="center">
-  <img src="./docs/screens.png" alt="Nearby, Likes, Profile and Settings screens" width="100%" />
+  <img src="./docs/screens.png" alt="Nearby, Likes, Alarm and Settings screens" width="100%" />
 </p>
 ```
 
@@ -71,6 +74,9 @@ Poster link, e.g. at the end of the README:
 
 ## Keeping the images honest
 
-If the app changes, regenerate the screenshots rather than editing text in the images. The four
-screenshots currently show: the Nearby hero with 3 incoming likes and 5 people in range, the Likes
-screen with 1 mutual match and 2 secret admirers, the Profile card, and Settings with alerts on.
+If the app changes, regenerate the screenshots rather than editing text in the images. The eight
+screenshots currently show: the Nearby hero with 3 incoming likes and 5 people in range, the
+Nearby hearts sheet, Likes with 1 mutual match and 2 one-sided admirers, Manage Likes, the Profile
+card, Settings with alerts on, Settings scrolled to **Ring in your pocket**, and the full-screen
+alarm for a one-sided admirer. The web-only "not supported" banner is hidden in the shots because
+it does not exist in the Android build.

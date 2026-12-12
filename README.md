@@ -1,45 +1,50 @@
 <h1 align="center">LoveAlarm</h1>
 
-<p align="center">An offline, nearby-only dating alarm over Bluetooth LE; this release shares display names during discovery and can share a requested profile before a mutual like.</p>
+<p align="center">An offline, nearby-only dating alarm over Bluetooth LE for Android; this release shares display names during discovery and can share a requested profile before a mutual like.</p>
 
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-green" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/version-1.1.0-ff5c8a" alt="Version 1.1.0">
 </p>
 
 <p align="center">
   <img src="./docs/hero.png" alt="LoveAlarm home screen — an offline Bluetooth dating alarm" width="100%" />
 </p>
 
-> **Privacy notice for version 1.0.0:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
+> **Privacy notice for version 1.1.0:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. *Ring in your pocket* keeps the link alive in the background but does not change what is shared. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
 
 ## Download
 
 | Version | File | Size | SHA-256 | Download |
 |---|---|---|---|---|
-| 1.0.0 | `LoveAlarm-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.1.0 | `LoveAlarm-1.1.0-android.apk` | 94 MB | `B0DEDEC8…C5ADA3` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.0.0 | `LoveAlarm-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 
 ### Install on your phone
 
-Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.0.0-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
+Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.1.0-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
+
+1.1.0 uses the same application id (`com.lovealarm.nearby`) as 1.0.0. Android
+updates an existing installation only when signing certificates match; this
+build's certificate was not independently compared with 1.0.0. If Android
+rejects an update, uninstalling the old copy first will erase its local data.
 
 ### Requirements
 
 Android 8.0 (API 26) or newer. Two phones are needed for real discovery; Demo mode works on one phone.
 
-# LoveAlarm
+---
 
-A fully offline, nearby-only dating alarm for iOS and Android, built with Expo.
+A fully offline, nearby-only dating alarm for Android, built with Expo.
 
 Two phones discover each other over Bluetooth LE. You can like the people around
 you at any time. When someone who likes you comes into range, your phone rings
-and/or vibrates. Names and photos stay private until **both** people like each
-other.
+and/or vibrates. The app keeps a one-sided admirer masked until **both** people
+like each other; a mutual like reveals names and photos in the app.
 
 There is no account system, no backend, no analytics, and no cloud copy of your
 profile or likes.
-
----
 
 ## What it does
 
@@ -47,11 +52,12 @@ profile or likes.
   is in range, sorted by signal strength. The home screen is a cyan-to-blush
   LoveAlarm-style hero: a fingerprint heart, the nearby-like count, and a white
   heart seal that opens the nearby-people sheet.
-- **Quiet likes** — tap a heart on the Nearby screen. The other phone learns only
-  that an opaque nearby device likes it; your name and photo are not attached to
-  the like.
+- **Quiet likes** — tap a heart on the Nearby screen. The like message carries an
+  opaque alias rather than your name, and the receiving app draws a masked heart.
+  Names and photos appear on the Likes screen only after a mutual like — the
+  profile itself was already exchanged over Bluetooth (see below).
 - **Alarm** — when a like is first seen (and again after that person leaves and
-  comes back), the phone loops the bundled `love-alarm.mp3` chime and pulses
+  comes back), the phone loops the bundled `love_alarm.mp3` chime and pulses
   haptics until dismissed.
 - **Mutual reveal** — once you both like each other, both Likes screens reveal
   the name and photo, and the alarm can show who it is.
@@ -65,22 +71,32 @@ profile or likes.
 ## Screens
 
 <p align="center">
-  <img src="./docs/screens.png" alt="Nearby, Likes, Profile and Settings screens" width="100%" />
+  <img src="./docs/screens.png" alt="Nearby, Likes, Alarm and Settings screens" width="100%" />
 </p>
 
 ## Important limitations
 
-- **Foreground only (MVP).** Scanning, advertising, and alarms work only while
-  LoveAlarm is open and in the foreground. Locking the phone or switching apps
-  stops BLE work. Background discovery is intentionally out of scope.
-- **Best-effort alarm.** iOS does not expose silent-mode state and will not play
-  the chime while the ringer switch is silent. The visual alarm always appears
-  and haptics are attempted; a phone on silent may only have the visual alert.
+- **Ring in your pocket (Android, opt-in).** Settings → **Ring in your pocket**
+  keeps one BLE link open with a `connectedDevice` foreground service, so
+  scanning and the alarm survive a locked screen. A like then arrives as a local
+  notification that opens the Likes screen. Android shows an ongoing
+  "LoveAlarm is listening" notification while it runs, and the app must be in
+  the foreground when the service starts (the OS refuses a background start).
+- **Foreground by default.** With pocket mode off, scanning, advertising, and
+  alarms work only while LoveAlarm is open. Locking the phone or switching apps
+  stops BLE work.
+- **Best-effort alarm.** Android can mute the chime when the phone is on silent or
+  in Do Not Disturb. The visual alarm always appears and haptics are attempted,
+  so a silent phone may only show the alert.
 - **Approximate distance.** RSSI is a rough proximity hint, not a distance or
   location. The app never requests GPS and stores no location history.
 - **No authentication.** Offline BLE cannot prove who a device really is. The
   privacy design limits what is shared, but a malicious peer could lie about its
   identity.
+- **Masking, not anonymity.** The app hides one-sided likes until they match, but
+  every sync exchanges your display name and, on request, your photo with the
+  nearby phone over Bluetooth. That exchange has no encryption or consent gate,
+  so treat your profile as visible to anyone running LoveAlarm in range.
 - **Two radios, one service.** Each phone advertises and runs a GATT server while
   also scanning and connecting. Simultaneous cross-connections can occasionally
   be flaky on real hardware; the app retries with cooldowns.
@@ -89,11 +105,11 @@ profile or likes.
 - **Physical testing is required.** BLE behavior cannot be fully verified in a
   simulator or on the web.
 
-## Requirements
+## Development requirements
 
-- Node.js 20+ and npm
+- Node.js 20+ and npm (CI uses Node 22)
 - Expo SDK 58
-- A development build on a physical iOS and/or Android device
+- A development build on a physical Android device
 - Two devices for real discovery testing (Demo mode works with one)
 
 ## Getting started
@@ -113,35 +129,40 @@ With Android Studio / SDK installed and a device connected:
 npx expo run:android
 ```
 
+`android/` is generated. After changing `app.json` plugins (BLE, notifications),
+run `npx expo prebuild --platform android --no-install` before building. On
+Windows, the SDK's default CMake 3.22.1 ships a Ninja that cannot handle deep
+`node_modules` paths; install CMake 3.31.6 with the SDK Manager and add
+`android.cmakeVersion=3.31.6` to `android/gradle.properties` (re-add it after a
+clean prebuild).
+
 Or build in the cloud with EAS:
 
 ```bash
 npx eas-cli@latest build --profile development --platform android
 ```
 
-### iOS
+### Install or update the APK
 
-On macOS with Xcode:
+Every APK produced from this repo uses the same application id
+(`com.lovealarm.nearby`). Android updates an existing installation only when the
+signing certificates match; debug signing keys can differ between build
+environments. If Android rejects an update, uninstalling the old copy first
+will erase its local profile and likes:
 
-```bash
-npx expo run:ios
+```powershell
+adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk
 ```
 
-Or with EAS (requires an Apple developer setup):
-
-```bash
-npx eas-cli@latest build --profile development --platform ios
-```
-
-The checked-in `eas.json` includes a `development` client profile. Run
-`npx eas-cli@latest build:configure` once to link the project if it has no EAS
-project id yet.
+Opening the APK in a file manager offers **Update** as well. Android only shows
+"App not installed" when the installed copy was signed by a different key (an
+EAS build or a store build) — uninstall that copy once, then install the APK.
 
 ### Permissions
 
-Grant Bluetooth access on first launch. Android 12+ may also ask for
-"Nearby devices"; iOS asks for Bluetooth. Photo access is requested only when you
-choose a profile photo. Denying Bluetooth leaves the app usable in Demo mode.
+Grant Bluetooth access on first launch. Android 12+ may also ask for "Nearby
+devices". Photo access is requested only when you choose a profile photo. Denying
+Bluetooth leaves the app usable in Demo mode.
 
 ## Testing with two phones
 
@@ -183,6 +204,12 @@ The central also writes a directed like/unlike message for that specific peer.
 Mutual state is derived locally from your outgoing likes plus the incoming
 directed likes — so a one-sided like reveals no name or photo on the receiver's
 Likes screen.
+
+That masking is a UI rule, not anonymity on the wire. The identity read returns
+the display name, and the sync loop requests the profile (name + photo) when a
+peer's profile is missing or outdated. Nearby phones can therefore receive your
+profile before any like happens. What the app withholds is the mapping between a
+masked like and a person in the Likes screen.
 
 ### BLE layout
 
@@ -228,11 +255,25 @@ Encounter state is deduplicated by stable `userId`.
 - ring again only after they have been out of range for 75 seconds,
 - never more than once per 20 seconds for the same person.
 
-The alarm uses one bundled MP3, `assets/sounds/love-alarm.mp3`. The overlay
+The alarm uses one bundled MP3, `assets/sounds/love_alarm.mp3`. The overlay
 loops it, pulses haptics up to nine times, and always shows a visual alert so a
-silent phone still communicates the event. iOS is asked not to play audio in
-silent mode, so a physical silent switch may leave only the visual and haptic
-alert.
+silent phone still communicates the event. The chime follows media volume; the
+visual and haptic alert still fire when sound cannot play.
+
+When **Settings → Ring in your pocket** is on (Android only), a like that lands
+while the app is not visible is also posted as a local notification on the
+`love-alarm` channel, and tapping it opens the Likes screen. Android 8+ takes a
+notification's sound from its channel, so the app also creates a silent channel
+and uses it when the app's Sound setting is off.
+
+Pocket mode works by holding one BLE connection open with
+`keepAliveInBackground`, which makes Android run a `connectedDevice` foreground
+service; without it the OS freezes the scan when the screen goes off. Two
+consequences are worth knowing: the service can only start while the app is in
+the foreground (an Android 12+ rule), and it needs a nearby LoveAlarm phone to
+connect to, so enable pocket mode while another phone is in range. The service
+stops when pocket mode is turned off or the app's data is erased. See
+[DEVICE_TESTING.md](./DEVICE_TESTING.md) for the two-phone checklist.
 
 ## Visual design
 
@@ -253,8 +294,8 @@ src/
     index.tsx          Hydration gate / redirect
     onboarding.tsx     Profile creation
     manage-likes.tsx   Likes and matches modal
-  alarm/               Global ring/vibrate overlay
-  ble/                 GATT server, scanner, sync loop, lifecycle hook
+  alarm/               Global ring/vibrate overlay and notification channels
+  ble/                 GATT server, scanner, sync loop, pocket anchor, lifecycle hook
   core/                Types, wire protocol, likes policy, demo data, UTF-8
   hooks/               Clock, hydration
   lib/                 Photo picking and compression
@@ -269,12 +310,12 @@ npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
 npm test            # vitest run
 npm run android     # expo run:android
-npm run ios         # expo run:ios
 npm start           # expo start
 ```
 
 Tests cover the wire protocol and profile framing, the mutual/privacy selectors,
-and the ring policy. They do not exercise the native BLE stack.
+the ring policy, and the notification copy (32 tests). They do not exercise the
+native BLE stack.
 
 ## Data and reset
 
@@ -287,29 +328,42 @@ history, then returns to onboarding.
 - **"Needs attention" on Nearby** — Bluetooth is off or permission was denied.
   Turn Bluetooth on and use the retry button or Settings → Retry Bluetooth setup.
 - **No peers appear** — confirm both phones run a development build (not Expo
-  Go), have Bluetooth on, have granted permissions, and keep the app foregrounded.
+  Go), have Bluetooth on, have granted permissions, and keep the app in the
+  foreground (or turn on Settings → Ring in your pocket on Android).
 - **First sync is slow** — advertising/scanning intervals and connection retries
   are conservative; wait up to ~30 seconds and keep both phones close.
 - **Photo missing** — profiles larger than the profile budget fall back to
   text-only so the sync still completes.
-- **Silent phone doesn't ring** — expected on iOS with the ringer switch silent.
-  Use vibration or the visual alarm; see the limitation above.
-
-## License
-
-See [LICENSE](./LICENSE).
+- **Silent phone doesn't ring** — Android can mute the chime on silent or Do Not
+  Disturb. Use vibration or the visual alarm; see the limitation above.
+- **Pocket mode stops after a while** — Android's Doze and several OEM battery
+  managers freeze background apps even with a foreground service. Set the app's
+  battery usage to Unrestricted (Xiaomi, Huawei, Oppo, Samsung), and remember the
+  service can only start while the app is in the foreground with a nearby phone
+  in range. See [DEVICE_TESTING.md](./DEVICE_TESTING.md).
+- **Notification has no chime** — check Android Settings → Apps → LoveAlarm →
+  Notifications → **Nearby alarms**: the channel's sound must not be set to
+  "None", and the app's own Settings → Sound must be on.
 
 ## Building from source
 
-Install dependencies with `npm install`. To reproduce the local Android release build, run `npx expo prebuild --platform android`, then run `.\gradlew.bat assembleRelease` from the generated `android/` directory. The build toolchain is JDK 21, Android SDK platform 37, Android build-tools 37.0.0, NDK 27.1.12297006, and CMake 3.31.6.
+Install dependencies with `npm install`. To reproduce the local Android release
+build, run `npx expo prebuild --platform android`, then run `.\gradlew.bat
+assembleRelease` from the generated `android/` directory. The build toolchain is
+JDK 21, Android SDK platform 37, Android build-tools 37.0.0, NDK 27.1.12297006,
+and CMake 3.31.6.
 
-For a development build, run `npx expo run:android`. For an EAS cloud build, run `eas build --profile preview --platform android`; cloud builds require `EXPO_TOKEN` in the repository's secrets.
+For a development build, run `npx expo run:android`. For an EAS cloud build, run
+`eas build --profile preview --platform android`; cloud builds require
+`EXPO_TOKEN` in the repository's secrets.
 
-On Windows, enable `LongPathsEnabled=1` before native code generation so Ninja can work with paths longer than the traditional `MAX_PATH` limit.
+On Windows, enable `LongPathsEnabled=1` before native code generation so Ninja
+can work with paths longer than the traditional `MAX_PATH` limit.
 
 ## Downloads
 
-See [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) for APKs and release history.
+See [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) for APKs
+and release history.
 
 ## Changelog
 
@@ -317,7 +371,8 @@ See [CHANGELOG.md](./CHANGELOG.md).
 
 ## Privacy
 
-See [PRIVACY.md](./PRIVACY.md) for what the current BLE protocol shares with nearby peers, including before a mutual like.
+See [PRIVACY.md](./PRIVACY.md) for what the current BLE protocol shares with
+nearby peers, including before a mutual like.
 
 ## Contributing
 
@@ -329,7 +384,9 @@ Released under the [MIT License](./LICENSE).
 
 ## Disclaimer
 
-LoveAlarm is a hobby and experimental project provided without warranty. Bluetooth LE peers are not cryptographically authenticated, and the current protocol can share identity/profile details before a mutual like.
+LoveAlarm is a hobby and experimental project provided without warranty.
+Bluetooth LE peers are not cryptographically authenticated, and the current
+protocol can share identity/profile details before a mutual like.
 
 <p align="center">
   <a href="./docs/poster.png"><img src="./docs/poster.png" alt="LoveAlarm poster" width="45%" /></a>

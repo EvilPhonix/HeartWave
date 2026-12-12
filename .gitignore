@@ -13,6 +13,9 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
+local.properties
+*.aab
 *.p8
 *.p12
 *.key
@@ -31,6 +34,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env*
 .env*.local
 
 # typescript
@@ -40,9 +44,6 @@ yarn-error.*
 /ios
 /android
 
-# build artifacts / signing material
+# build artifacts (share via GitHub Releases, not commits)
 *.apk
-*.aab
-*.keystore
-local.properties
-.cxx/
+/LoveAlarm marketing.zip
