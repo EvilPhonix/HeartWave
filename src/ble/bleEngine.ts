@@ -10,7 +10,7 @@ import {
   type ScanSession,
   type Subscription,
 } from 'expo-ble-kit';
-import { Platform } from 'react-native';
+import { Platform, AppState } from 'react-native';
 
 import {
   isBackgroundServiceRunning,
@@ -497,7 +497,14 @@ async function syncPeer(peripheralId: string): Promise<void> {
       seenAt: Date.now(),
     });
 
-    if (needsProfile) {
+    // Profiles carry the name and photo, which only the screen needs. In a
+    // pocket the app is backgrounded and React Native pauses JS timers, so the
+    // profile wait below would never finish and two such workers would wedge
+    // the sync queue, stopping like detection entirely. In that case skip the
+    // optional profile exchange; the identity read above already delivered the
+    // like state.
+    const appActive = AppState.currentState === 'active';
+    if (needsProfile && appActive) {
       const reassembler = new ProfileReassembler();
       try {
         subscription = await peripheral.subscribe(
@@ -541,7 +548,7 @@ async function syncPeer(peripheralId: string): Promise<void> {
       })
     );
 
-    if (subscription) {
+    if (subscription && AppState.currentState === 'active') {
       await peripheral.write(
         LOVE_SERVICE_UUID,
         INBOX_UUID,

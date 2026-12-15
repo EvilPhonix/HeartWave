@@ -38,6 +38,16 @@ class LoveAlarmBackgroundModule : Module() {
     Function("isRunning") {
       LoveAlarmForegroundService.running
     }
+
+    /**
+     * Rings the alarm once from native code. The chime is played on the alarm
+     * stream so a silent ringer does not swallow it, and the vibration pattern
+     * follows the app's Vibration setting. Works while the app is in the
+     * background because the foreground service keeps this process alive.
+     */
+    Function("ring") { sound: Boolean, vibration: Boolean ->
+      LoveAlarmAlerts.ring(appContext.reactContext, sound, vibration)
+    }
   }
 
   private fun startService(): Boolean {

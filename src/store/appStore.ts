@@ -50,7 +50,12 @@ export interface AppState {
   settings: AppSettings;
   ble: BleRuntimeStatus;
   activeAlarm: AlarmItem | null;
-  alarmQueue: AlarmItem[];
+  /**
+   * Increments once for every like that should ring. The ringer watches this
+   * instead of `activeAlarm`, so two likes in a row are two rings even though
+   * only the latest alarm is kept.
+   */
+  ringSignal: number;
   syncEpoch: number;
 
   createProfile: (input: ProfileInput) => void;
@@ -79,11 +84,8 @@ function makeAlarmId(): string {
   return `alarm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function enqueueAlarm(state: Pick<AppState, 'activeAlarm' | 'alarmQueue'>, item: AlarmItem) {
-  if (state.activeAlarm) {
-    return { alarmQueue: [...state.alarmQueue, item] };
-  }
-  return { activeAlarm: item };
+function ringAlarm(state: Pick<AppState, 'ringSignal'>, item: AlarmItem) {
+  return { activeAlarm: item, ringSignal: state.ringSignal + 1 };
 }
 
 function buildAlarm(
@@ -144,7 +146,7 @@ export const useAppStore = create<AppState>()(
       },
       ble: initialBleStatus,
       activeAlarm: null,
-      alarmQueue: [],
+      ringSignal: 0,
       syncEpoch: 0,
 
       createProfile: (input) => {
@@ -188,7 +190,6 @@ export const useAppStore = create<AppState>()(
           peers: {},
           settings: { ...state.settings, demoMode: false },
           activeAlarm: null,
-          alarmQueue: [],
           ble: initialBleStatus,
           syncEpoch: state.syncEpoch + 1,
         }));
@@ -222,9 +223,12 @@ export const useAppStore = create<AppState>()(
 
         if (state.received[peerId]?.active) {
           const nextState = get();
-          set((current) => ({
-            ...enqueueAlarm(current, buildAlarm(nextState, peerId, alias ?? peer?.alias ?? '', 'match', now)),
-          }));
+          set((current) =>
+            ringAlarm(
+              current,
+              buildAlarm(nextState, peerId, alias ?? peer?.alias ?? '', 'match', now)
+            )
+          );
         }
       },
 
@@ -309,16 +313,19 @@ export const useAppStore = create<AppState>()(
         };
 
         set((current) => {
-          const alarmState = {
-            ...current,
-            received: { ...current.received, [input.senderId]: nextLike },
-          };
+          const received = { ...current.received, [input.senderId]: nextLike };
           return {
-            received: alarmState.received,
+            received,
             ...(shouldAlarm
-              ? enqueueAlarm(
+              ? ringAlarm(
                   current,
-                  buildAlarm(alarmState, input.senderId, alias, 'proximity', input.seenAt)
+                  buildAlarm(
+                    { ...current, received },
+                    input.senderId,
+                    alias,
+                    'proximity',
+                    input.seenAt
+                  )
                 )
               : {}),
           };
@@ -326,13 +333,7 @@ export const useAppStore = create<AppState>()(
       },
 
       dismissAlarm: () => {
-        const state = get();
-        if (state.alarmQueue.length === 0) {
-          set({ activeAlarm: null });
-          return;
-        }
-        const [next, ...rest] = state.alarmQueue;
-        set({ activeAlarm: next, alarmQueue: rest });
+        set({ activeAlarm: null });
       },
 
       simulateRing: (peerId = 'demo-jae') => {
@@ -347,10 +348,7 @@ export const useAppStore = create<AppState>()(
                 [peerId]: { ...current.received[peerId], lastAlarmAt: now },
               }
             : current.received,
-          ...enqueueAlarm(
-            current,
-            buildAlarm(current, peerId, alias, 'demo', now)
-          ),
+          ...ringAlarm(current, buildAlarm(current, peerId, alias, 'demo', now)),
         }));
       },
 
@@ -373,7 +371,6 @@ export const useAppStore = create<AppState>()(
             received: withoutDemo(state.received),
             peers: withoutDemo(state.peers),
             activeAlarm: null,
-            alarmQueue: [],
             syncEpoch: state.syncEpoch + 1,
           });
           return;

@@ -6,7 +6,7 @@ Based on code examination of all source files in `src/`.
 
 ```
 src/app/
-├── _layout.tsx           → Root layout with BleLifecycle, fonts, AlarmOverlay
+├── _layout.tsx           → Root layout with BleLifecycle, fonts, alarm alerts
 ├── index.tsx             → Loading screen (shows while AsyncStorage hydrates)
 ├── onboarding.tsx        → First-time: name + photo setup
 ├── (tabs)_layout.tsx     → Bottom tab navigator (Nearby | Likes | Profile | Settings)
@@ -128,7 +128,7 @@ Configuration and privacy.
   - "Proximity, not location" (Bluetooth signal, no GPS)
   - "Start fresh" button → erases profile, likes, matches, nearby history
   - ConfirmDialog: "Erase this phone?"
-- **About section**: "LoveAlarm · Fully offline nearby likes · build 1.1.1"
+- **About section**: "LoveAlarm · Fully offline nearby likes · build 1.1.2"
 
 ### 7. Index/Loading Screen (`src/app/index.tsx`)
 
@@ -138,9 +138,14 @@ Splash screen while AsyncStorage hydrates.
 - Center: "LoveAlarm" logo (white heart on rounded rect) + wordmark + spinner
 - Shown only while `!hydrated` (first launch or after store reset)
 
-### 8. AlarmOverlay (`src/alarm/AlarmOverlay.tsx`)
+### 8. Alarm alerts (`src/alarm/useAlarmAlerts.ts`)
 
-Overlay component shown in root layout. (Read the file briefly - likely a subtle visual element.)
+Root hook, not a screen. A like rings once and vibrates once; on Android the
+sound and vibration come from the native background module, so they work with
+the app closed. The visual alert is the big heart on the Nearby screen: it
+bursts in place, and the count below it shows how many people like you. Likes
+that arrive while the app is not visible also post a notification that opens the
+Likes screen.
 
 ### 9. ConfirmDialog (`src/ui/ConfirmDialog.tsx`)
 
@@ -219,7 +224,7 @@ From the status chip in Nearby and the status panel in Settings:
 ## Test Ring / Haptic Preview
 
 - Settings → "Preview" button calls `simulateRing(settings.demoMode ? 'demo-mina' : undefined)`
-- Triggers `useAppStore` action `simulateRing` → sets `lastAlarmAt` on a received like → enqueues an `alarmItem` with reason 'proximity' or 'demo'
-- Haptics via `expo-haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)`
-- Sound: loops the LoveAlarm chime (configurable on/off in settings)
+- Triggers `useAppStore` action `simulateRing` → sets `lastAlarmAt` on a received like → bumps `ringSignal` with reason 'demo'
+- Haptics via `expo-haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)` in the foreground fallback
+- Sound: plays the LoveAlarm chime once (native module on Android; configurable on/off in settings)
 <tool_call>

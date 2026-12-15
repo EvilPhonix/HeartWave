@@ -88,7 +88,7 @@ beforeEach(() => {
     peers: {},
     settings: { sound: true, vibration: true, demoMode: false, backgroundAlerts: false },
     activeAlarm: null,
-    alarmQueue: [],
+    ringSignal: 0,
     syncEpoch: 0,
   });
 });
@@ -137,5 +137,16 @@ describe('incoming alarms', () => {
       displayName: null,
       photoBase64: null,
     });
+  });
+
+  it('bumps the ring signal once per like that rings', () => {
+    useAppStore.setState({ peers: { 'peer-1': peer() } });
+
+    receiveLike(NOW);
+    expect(useAppStore.getState().ringSignal).toBe(1);
+
+    // Still nearby and inside the 75-second re-entry gap: no second ring.
+    receiveLike(NOW + 1_000);
+    expect(useAppStore.getState().ringSignal).toBe(1);
   });
 });

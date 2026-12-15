@@ -34,6 +34,7 @@ export default function NearbyScreen() {
   const received = useAppStore((state) => state.received);
   const peers = useNearbyPeerViews(now);
   const incomingCount = useLiveIncomingCount(now);
+  const ringSignal = useAppStore((state) => state.ringSignal);
   const toggleLike = useAppStore((state) => state.toggleLike);
   const simulateRing = useAppStore((state) => state.simulateRing);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -125,13 +126,13 @@ export default function NearbyScreen() {
             onPress={() => setSheetOpen(true)}
             style={({ pressed }) => [styles.heartPress, pressed && styles.pressedHeart]}
           >
-            <FingerprintHeart size={heartSize} active={peers.length > 0} />
+            <FingerprintHeart size={heartSize} active={peers.length > 0} burstKey={ringSignal} />
           </Pressable>
 
           <View style={styles.countBlock}>
             <Text style={styles.count}>{incomingCount}</Text>
             <Text style={styles.countLabel}>
-              {incomingCount === 1 ? 'heart near you' : 'hearts near you'}
+              {incomingCount === 1 ? 'person likes you' : 'people like you'}
             </Text>
           </View>
 

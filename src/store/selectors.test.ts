@@ -62,7 +62,7 @@ function state(overrides: Partial<AppState> = {}): AppState {
     settings: { sound: true, vibration: true, demoMode: false },
     ble: { phase: 'active', scanning: true, advertising: true, nearbySeen: 1, error: null },
     activeAlarm: null,
-    alarmQueue: [],
+    ringSignal: 0,
     syncEpoch: 0,
     ...overrides,
   } as unknown as AppState;

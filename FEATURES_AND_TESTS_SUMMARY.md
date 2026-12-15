@@ -53,8 +53,9 @@ The app navigates using **Expo Router** with these screens:
 - "Erase this phone" resets profile, likes, matches, and nearby history
 
 ### 6. Alerts & Haptics
-- **Alarm sound**: Loops the LoveAlarm chime when a nearby like is detected
-- **Vibration**: Short haptic pattern (follows system settings on Android)
+- **Alarm sound**: Plays the LoveAlarm chime once when a nearby like is detected; on Android the native background module plays it, so it works with the app closed
+- **Vibration**: Short waveform pattern from the native module (or `expo-haptics` in the foreground fallback)
+- **Visual**: The big heart on Nearby bursts in place and the like count updates
 - **Preview**: Button in Settings to preview the alarm sound/haptic
 - Haptics via `expo-haptics` for selection and notification feedback
 
@@ -74,7 +75,8 @@ The app navigates using **Expo Router** with these screens:
 
 ## Test Results
 
-- **Vitest test suite**: 32/32 tests pass across 5 test files
+- **Vitest test suite**: 41/41 tests pass across 7 test files
+- **Native module check**: `npm run check:native` — autolinking, foreground-service manifest, native ring bridge and Kotlin/JS names (15 checks, 18 with `--apk`)
 - **Typecheck** (`tsc --noEmit`): No errors
 - **Lint** (`expo lint`): No errors
 
@@ -103,7 +105,7 @@ Key test coverage:
 - **Photo picker & manipulation**: expo-image-picker, expo-image-manipulator
 - **Vector icons**: expo-vector-icons (Ionicons)
 - **Fonts**: DM Sans (Google Fonts)
-- **Testing**: Vitest (node environment), 32 tests
+- **Testing**: Vitest (node environment), 41 tests in 7 files, plus `npm run check:native` for the Android foreground service and native ring bridge
 
 ## Areas Not Covered (MVP scope)
 

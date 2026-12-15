@@ -47,6 +47,39 @@ cd android
 # Output: android/app/build/outputs/apk/release/app-release.apk
 ```
 
+**Check the local native module first.** `modules/lovealarm-background` is
+autolinked from `modules/` (`expo.autolinking.nativeModulesDir` in
+`package.json`), and the Gradle manifest merge is the only thing that brings
+`LoveAlarmForegroundService` into the APK. TypeScript, lint and Vitest all pass
+even if that link breaks, so run:
+
+```bash
+npm run check:native
+```
+
+It resolves the module with the same `expo-modules-autolinking` CLI Gradle uses,
+then asserts the service entry in `modules/lovealarm-background/android/src/main/AndroidManifest.xml`
+(`stopWithTask="false"`, `foregroundServiceType="connectedDevice"`), that the BLE
+engine actually calls the bridge, the one-shot native ring bridge, and the
+Kotlin/JS module name match. After a build, add `--apk` to check the merged
+manifest inside the artifact:
+
+```powershell
+npm run check:native -- --apk C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk
+```
+
+That reads the APK with `aapt2` (from `AAPT2` or `ANDROID_HOME`), or you can look
+yourself:
+
+```powershell
+& "C:\LoveAlarmBuild\sdk\build-tools\37.0.0\aapt2.exe" dump xmltree --file AndroidManifest.xml `
+  C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk | Select-String LoveAlarmForegroundService
+```
+
+Note that `android/app/src/main/AndroidManifest.xml` will never contain the
+service — it comes from the module's manifest at merge time, which is why the
+check looks at the merged/built manifest instead.
+
 **Windows long paths:** a clean native build writes object paths longer than
 260 characters (react-native-gesture-handler codegen). The ninja 1.10.2 bundled
 with CMake 3.22.1 fails with `Filename longer than 260 characters`; use ninja
@@ -61,11 +94,11 @@ the same sideload key, so a new APK replaces the installed app and keeps the
 store (profile, likes, matches):
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
+adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk
 ```
 
 Bump `expo.android.versionCode` in `app.json` for every release (1.0.0 = 1,
-1.1.0 = 2, 1.1.1 = 3, ...). Opening the APK on the phone shows **Update** instead of
+1.1.0 = 2, 1.1.1 = 3, 1.1.2 = 4, ...). Opening the APK on the phone shows **Update** instead of
 **Install** as long as the installed copy came from the same key. Switching to
 an EAS or Play-signed build changes the key, and Android then requires one
 uninstall first.
@@ -177,13 +210,17 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 - Three value pills: *Nearby only / Works offline / Mutual reveal*.
 - Continue button enabled only after name entered.
 
-### Alarm Overlay — `src/alarm/AlarmOverlay.tsx`
-- Global modal, loops `love_alarm.mp3` until dismissed.
-- Pulses haptics (9× short) in sync with sound.
-- Shows **peer alias + photo/initials**, “likes you too” / “is nearby”.
-- **Dismiss alarm** + **See who likes you** (opens Manage Likes).
-- Sound follows media volume; visual + haptics still fire when the phone is silent.
-- With the app not visible, the same alarm is posted as a local notification (`src/alarm/notifications.ts`) and tapping it opens Likes.
+### Alarm Ringing — `src/alarm/useAlarmAlerts.ts`
+- One chime and one vibration per like, never a loop.
+- Android plays the bundled `love_alarm.mp3` and vibrates from the native
+  `LoveAlarmBackground` module, so it rings with the app closed or the phone in a
+  pocket (the foreground service keeps the process alive).
+- The Nearby screen’s big heart bursts in place and the count below it shows how
+  many people like you; there is no full-screen “I’m awake” page.
+- The 75-second re-entry gap and 20-second minimum gap in `src/core/likes.ts`
+  still decide when the same person may ring again.
+- With the app not visible, a notification is posted too (`src/alarm/notifications.ts`),
+  on a silent channel when the native chime already ran. Tapping it opens Likes.
 
 ### BLE Engine — `src/ble/bleEngine.ts`
 - **Dual role**: Central (scan + connect) + Peripheral (GATT server advertise).
@@ -233,9 +270,9 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 - Wire protocol encode/decode, profile chunking.
 - Mutual/privacy selectors (one-sided vs mutual, mask logic).
 - Ring policy (first-seen, grace window, re-ring, global throttle).
-- Store alarm queue ordering.
+- Store ring signal (one bump per ringing like).
 - Notification copy (one-sided admirer never named, mutual match revealed).
-- **32 tests in 5 files, all passing**.
+- **41 tests in 7 files, all passing**.
 
 ---
 
@@ -286,7 +323,8 @@ src/
     onboarding.tsx      # first-run profile
     manage-likes.tsx    # modal (ConfirmDialog)
   alarm/
-    AlarmOverlay.tsx    # global ring UI
+    useAlarmAlerts.ts   # one chime + vibration per like
+    notifications.ts    # pocket-mode notification channels
   ble/
     bleEngine.ts        # dual-role GATT + scan
   core/

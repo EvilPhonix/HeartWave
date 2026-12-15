@@ -2,6 +2,32 @@
 
 All notable changes to LoveAlarm are documented here.
 
+## [1.1.2] - 2026-12-15
+
+### Fixed
+
+- **Rings and vibrates with the app closed or the phone in a pocket.**
+  - The alarm is now played once by the native background module on the alarm
+    audio stream, instead of a loop owned by a full-screen React Native modal.
+    This path does not depend on a notification channel, the notification
+    permission, or AlarmManager, so Doze cannot defer it.
+  - Notification delivery is immediate: the old one-second `TIME_INTERVAL`
+    trigger went through AlarmManager and could be held back while the phone
+    dozed. The notification now uses a channel-aware trigger.
+  - Notification channels are versioned (`love-alarm-v2`, `love-alarm-quiet-v2`,
+    `love-alarm-silent-v2`) with explicit `enableVibrate` and vibration patterns.
+    Android freezes a channel's sound and vibration at creation, so upgrading
+    from 1.1.x could otherwise stay silent; the old channels are removed.
+  - Background sync no longer waits on a JS timer for an optional profile
+    exchange. React Native pauses timers when the app leaves the foreground, so
+    two stalled workers could wedge the sync queue and stop like detection.
+
+### Changed
+
+- The full-screen **“I’m awake”** page is gone. A like now bursts the big heart
+  on the Nearby screen and shows how many people like you below it, while the
+  chime and vibration play once. The 75-second re-entry gap is unchanged.
+
 ## [1.1.1] - 2026-12-14
 
 ### Fixed

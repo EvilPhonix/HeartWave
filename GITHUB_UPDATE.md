@@ -1,9 +1,9 @@
-# GitHub update — LoveAlarm 1.1.1
+# GitHub update — LoveAlarm 1.1.2
 
 **Nothing here has been pushed yet.** The local folder is ready; this is the
-checklist to apply it. 1.1.1 is a small, focused release: it fixes the bug where a
-closed app disappeared from Bluetooth, and it replaces the repo poster with the
-new comic poster.
+checklist to apply it. 1.1.2 is a focused alarm fix: likes now ring and vibrate
+with the app closed or the phone in a pocket, and the full-screen “I’m awake”
+page is replaced by an in-place heart burst.
 
 ## Current state of `EvilPhonix/lovealarm`
 
@@ -12,61 +12,73 @@ Expected before you push (verify with `git log -1 --oneline` in your clone):
 | | |
 |---|---|
 | Visibility | Public, default branch `main` |
-| Tree | 1.1.0 release: pocket mode, notification channels, Android-only artwork, `marketing/` |
-| Releases | `v1.1.0` (latest) and `v1.0.0` |
+| Tree | 1.1.1 release: background service, pocket mode on by default, comic poster |
+| Releases | `v1.1.1`, `v1.1.0` and `v1.0.0` |
 | Topics | `android` `bluetooth` `ble` `react-native` `expo` `typescript` `dating-app` `offline` `privacy` `opensource` |
 | Description | already honest about the BLE profile exchange |
-| Poster | the gradient poster from 1.1.0 (`docs/poster.png`, 3200 × 4526) |
+| Poster | the comic poster from 1.1.1 (`docs/poster.png`, 1600 × 2844) |
 
 Local build for this release:
 
 | | |
 |---|---|
-| Version | `1.1.1` (`versionCode` 3) |
-| APK | `C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk` — 96,608,188 bytes (97 MB) |
-| APK SHA-256 | `0490BB977B760BF8E8CF50A65364820114514A7FC6A6D7CEB644653727BAAE2A` |
-| Package / signer | `com.lovealarm.nearby`; V2 signer `fac61745…1033b9c` — the same key as 1.0.0 and 1.1.0, so it updates in place |
-| Poster | `docs/poster.png` = `marketing/poster/lovealarm-poster.png` — 1600 × 2844, 2.4 MB |
-| Build env | JDK 21 + SDK 37 + NDK 27 + CMake 3.31.6/ninja 1.12.1, `C:\LoveAlarmBuild\run-build-release6.cmd` |
-| Source set | 1.1.0's set plus the files in §1.2 |
+| Version | `1.1.2` (`versionCode` 4) |
+| APK | `C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk` — 96,603,828 bytes (97 MB) |
+| APK SHA-256 | `559007E4190A7D07642EA74573E00293963234EE7B79321CCDC944E1E27E3982` |
+| Package / signer | `com.lovealarm.nearby`; V2 signer `fac61745…1033b9c` — the same key as 1.0.0, 1.1.0 and 1.1.1, so it updates in place |
+| Poster | unchanged from 1.1.1 (`docs/poster.png` = `marketing/poster/lovealarm-poster.png`, 1600 × 2844, 2.4 MB) |
+| Build env | JDK 21 + SDK 37 + NDK 27 + CMake 3.31.6/ninja 1.12.1, `C:\LoveAlarmBuild\run-build-release7.cmd` |
+| Source set | 1.1.1's tree plus the files in §1.2 |
 
 **Do not commit** `*.apk`, `*.zip`, `node_modules/`, `android/`, `ios/`,
 `.expo/`, `dist/`, `expo-env.d.ts`, `marketing/video-studio/node_modules/`.
 
 ---
 
-## 0. What is new in 1.1.1
+## 0. What is new in 1.1.2
 
-**The bug.** Pocket mode started its foreground service only after the app had
-successfully connected to a peer (`ensurePocketAnchor` → `keepAliveInBackground`).
-With nobody nearby there was no connection, so no service ever started, and
-Android killed the process — taking the BLE advertisement, the GATT server, the
-scan and the alarm with it. Opening the app made the phone visible; swiping it away
-made it invisible again.
+**The bug.** A like arrived in the foreground service process, but the alarm was
+still owned by the full-screen React Native modal and by a notification scheduled
+through AlarmManager. Android pauses JS timers when the app leaves the foreground
+and defers inexact alarms in Doze, so a pocketed phone could stay silent. A like
+detected while the app was backgrounded could also die on an optional profile
+wait (`Promise.race([profileReceived, delay(3500)])`), wedging two sync workers and
+stopping further detection.
 
-**The fix.** A local Expo module, `modules/lovealarm-background`, runs the app's
-own `connectedDevice` foreground service as soon as the radio starts, with
-`stopWithTask="false"` and an ongoing notification. The service is tied to pocket
-mode, not to a peer connection, so it stops only when pocket mode is turned off —
-a Bluetooth adapter restart no longer drops it. The JS bridge is
-`src/background/backgroundService.ts` and is null-safe on web, iOS and Expo Go
-(`requireOptionalNativeModule`).
+**The fix.**
+
+- `modules/lovealarm-background` gained `LoveAlarmAlerts`: one `MediaPlayer` play
+  of the bundled `love_alarm` raw resource on the alarm stream, plus a waveform
+  vibration. It is called from the JS subscription that receives the BLE event, so
+  it does not use a notification channel, the notification permission, or
+  AlarmManager.
+- `postAlarmNotification` uses a channel-aware trigger (immediate) instead of a
+  one-second `TIME_INTERVAL`, and posts on versioned `love-alarm-v2`,
+  `love-alarm-quiet-v2` and `love-alarm-silent-v2` channels with explicit
+  `enableVibrate` and vibration patterns. The 1.1.x channels are deleted on first
+  run because Android freezes channel sound/vibration at creation.
+- Background sync skips the profile subscription and its JS-timer wait when the
+  app is not active; the identity read still delivers the like state.
+- The store now increments `ringSignal` for each like that rings. The ringer
+  watches that counter, so two different likes both ring even though only the
+  latest alarm is kept.
 
 **Behaviour changes users will notice:**
 
-- Pocket mode is **on by default** (Settings toggle is now an opt-out). Existing
-  installs are migrated to the new default exactly once (`version: 1 → 2`).
-- The notification permission is requested **during onboarding** on Android, and
-  older installs are asked once on the next launch.
-- Settings copy says what the service does and what turning it off costs.
-- Nothing else changes: same package, same signing key, same protocol, same data.
+- A like plays the chime once and vibrates once; it no longer loops until an
+  “I’m awake” button is pressed.
+- The big heart on the Nearby screen bursts in place, and the count below it now
+  reads “person likes you” / “people like you”.
+- The 75-second re-entry gap and 20-second minimum gap are unchanged.
+- Same package and signing key; profile, likes and matches survive the update.
 
 ---
 
 ## 1. Apply the update
 
 `D:\LoveAlarm` is not a clone, so clone first and copy over it. `robocopy` without
-`/PURGE` leaves GitHub-only files alone; 1.1.1 deletes nothing.
+`/PURGE` leaves GitHub-only files alone; 1.1.2 deletes only the two replaced alarm
+sources listed in §1.2.
 
 ```powershell
 git clone https://github.com/EvilPhonix/lovealarm.git C:\LoveAlarmGitHub
@@ -74,17 +86,22 @@ robocopy D:\LoveAlarm C:\LoveAlarmGitHub /E `
   /XD node_modules android ios .expo dist .git .vscode `
   /XF *.apk *.zip *.tsbuildinfo expo-env.d.ts
 cd C:\LoveAlarmGitHub
+git rm src/alarm/AlarmOverlay.tsx src/alarm/useAlarmNotifications.ts
 git status --short
 ```
 
-Expected: no deletions. `git status --short` must match §1.2 — nothing else should
-appear as added.
+`robocopy` copies but never deletes, so the two replaced alarm sources are removed
+explicitly — without that `git rm`, the clone would keep the old files and the
+history would show them as still present.
+
+Expected: those two deletions, the changes in §1.2, and nothing else. Extras
+listed as added mean a stray file was copied.
 
 Commit and push:
 
 ```powershell
 git add -A
-git commit -m "Release 1.1.1: keep the phone discoverable after the app is closed"
+git commit -m "Release 1.1.2: ring and vibrate with the app closed or in a pocket"
 git push
 ```
 
@@ -96,81 +113,134 @@ Do **not** `git init` over the existing history.
 npm ci
 npx tsc --noEmit
 npx expo lint
-npx vitest run          # 38 tests in 7 files
+npx vitest run          # 41 tests in 7 files
+npm run check:native    # 15 checks, plus 3 APK manifest checks with --apk
 ```
 
-### 1.2 Files added or changed in 1.1.1
+### 1.2 Files added or changed in 1.1.2
 
 New:
 
-- `modules/lovealarm-background/expo-module.config.json`
-- `modules/lovealarm-background/android/build.gradle`
-- `modules/lovealarm-background/android/src/main/AndroidManifest.xml`
-- `modules/lovealarm-background/android/src/main/java/expo/modules/lovealarmbackground/LoveAlarmBackgroundModule.kt`
-- `modules/lovealarm-background/android/src/main/java/expo/modules/lovealarmbackground/LoveAlarmForegroundService.kt`
-- `src/background/backgroundService.ts`
-- `src/background/backgroundService.test.ts`
-- `src/store/appStoreMigration.test.ts`
-- `marketing/poster/build_poster.py`
-- `marketing/poster/characters/boy.webp`
-- `marketing/poster/characters/girl.webp`
+- `src/alarm/useAlarmAlerts.ts`
+- `modules/lovealarm-background/android/src/main/java/expo/modules/lovealarmbackground/LoveAlarmAlerts.kt`
+
+Deleted:
+
+- `src/alarm/AlarmOverlay.tsx` (the full-screen “I’m awake” modal)
+- `src/alarm/useAlarmNotifications.ts` (replaced by `useAlarmAlerts`)
 
 Changed:
 
-- `src/ble/bleEngine.ts` — service lifecycle is tied to pocket mode; start on
-  `performStart`, re-check the native `isRunning` on resume, no stop in
-  `cleanupResources`, no `POCKET_*` anchor constants or `keepAliveInBackground`.
-- `src/ble/useBleLifecycle.ts`, `src/app/(tabs)/settings.tsx` — copy and comments.
-- `src/store/appStore.ts` — `backgroundAlerts` defaults to `true`, store
-  `version: 2`, one-time migration.
-- `src/app/onboarding.tsx`, `src/alarm/useAlarmNotifications.ts` — notification
-  permission at onboarding, one-time ask for older installs.
-- `app.json` — `version` 1.1.1, `versionCode` 3, no stale
-  `android.foregroundService`; `package.json` / `package-lock.json` — 1.1.1.
+- `modules/lovealarm-background/android/src/main/java/expo/modules/lovealarmbackground/LoveAlarmBackgroundModule.kt`
+  — exposes `Function("ring")`.
+- `src/background/backgroundService.ts` and its test — `ringBackgroundAlert`.
+- `src/alarm/notifications.ts` — channel-aware trigger, v2 channels, silent
+  channel, legacy channel cleanup.
+- `src/store/appStore.ts` and `src/store/appStore.test.ts` — `ringSignal`
+  replaces `alarmQueue`; every ringing like increments it.
+- `src/store/selectors.test.ts` — test state uses `ringSignal`.
+- `src/ble/bleEngine.ts` — no profile wait while backgrounded.
+- `src/ui/FingerprintHeart.tsx` — `burstKey` one-shot heart burst.
+- `src/app/(tabs)/nearby.tsx` — passes `ringSignal`, “people like you” label.
+- `src/app/_layout.tsx` — mounts `useAlarmAlerts`, no `AlarmOverlay`.
+- `app.json` — `version` 1.1.2, `versionCode` 4; `package.json` /
+  `package-lock.json` — 1.1.2.
+- `scripts/check-native-module.mjs` — asserts the native `ring` function and the
+  JS call to it.
 - `README.md`, `CHANGELOG.md`, `BUILD_AND_RUN.md`, `DEVICE_TESTING.md`,
-  `PRIVACY.md`, `CONTRIBUTING.md`, `FEATURES_AND_TESTS_SUMMARY.md`, `UI_TOUR.md`,
-  `docs/README-IMAGES.md`, `marketing/POSTS.md`, `.gitattributes` (`*.webp binary`).
-- `docs/poster.png` and `marketing/poster/lovealarm-poster.png` — the new comic
-  poster (see §3).
-- `GITHUB_UPDATE.md` — this file.
+  `PRIVACY.md`, `UI_TOUR.md`, `CONTRIBUTING.md`,
+  `FEATURES_AND_TESTS_SUMMARY.md`, `GITHUB_UPDATE.md` — release notes, test
+  counts and paths.
 
-Nothing is deleted in this release. `assets/sounds/love-alarm.mp3` was already
-removed in 1.1.0.
+Nothing is deleted except the two replaced alarm files. The poster, signing key,
+package id, BLE protocol and stored data are unchanged.
+
+### 1.3 How the native module reaches the APK
+
+This is the one part of 1.1.2 that TypeScript cannot check, so verify it
+explicitly before publishing:
+
+| Step | Who does it | Where to see it |
+|---|---|---|
+| Discover the module | `expo-modules-autolinking` scans `modules/` (the default `nativeModulesDir`, now pinned in `package.json`) | `npx expo-modules-autolinking resolve --platform android` lists `lovealarm-background` with `sourceDir: …\modules\lovealarm-background\android` |
+| Include the Gradle project | `expoAutolinking.useExpoModules()` in the generated `android/settings.gradle` | `android/settings.gradle`, generated by `npx expo prebuild` |
+| Merge the service into the APK manifest | Gradle manifest merge of the module's `AndroidManifest.xml` | `android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml` **and** the built APK |
+| Compile the Kotlin | `expo-module-gradle-plugin` builds the module as a library | `expo.modules.lovealarmbackground.LoveAlarmForegroundService` in `mapping.txt` |
+
+`android/app/src/main/AndroidManifest.xml` and `app.json` never mention the
+service: it is contributed by the module at merge time. Checking only the app
+manifest looks like the service is missing, so check the merged manifest or the
+APK instead:
+
+```powershell
+# 1. the module is discovered by the same CLI Gradle uses
+npx expo-modules-autolinking resolve --platform android | Select-String lovealarm-background
+
+# 2. the released APK really declares the service
+& "C:\LoveAlarmBuild\sdk\build-tools\37.0.0\aapt2.exe" dump xmltree --file AndroidManifest.xml `
+  C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk | Select-String LoveAlarmForegroundService
+
+# 3. one command that checks all of it, in CI before the EAS build and against the APK
+npm run check:native -- --apk C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk
+```
+
+Expected in step 2 (`stopWithTask=false` and `foregroundServiceType=0x10`, i.e.
+`connectedDevice`):
+
+```text
+E: service
+  A: android:name="expo.modules.lovealarmbackground.LoveAlarmForegroundService"
+  A: android:exported=false
+  A: android:stopWithTask=false
+  A: android:foregroundServiceType=0x00000010
+```
+
+For reference, the 1.1.2 APK was checked this way and passes 18/18;
+`npm run check:native` now guards the wiring in CI, so a future rename of the
+module, its manifest service, the native ring function, or the JS module name
+fails the build instead of shipping a pocket mode that quietly does nothing.
+
+The APK in `C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk` was rebuilt from a
+clean `npx expo prebuild --platform android --no-install`, and `npm run
+check:native -- --apk …` reports 18/18 checks, including the three APK manifest
+assertions above. Version `1.1.2`, `versionCode` 4, minSdk 26, targetSdk 36, V2
+signer `fac61745…1033b9c` (same key as 1.0.0/1.1.0/1.1.1).
 
 ---
 
 ## 2. Publish the release
 
-Keep `v1.1.0` and `v1.0.0`; each APK updates the previous install in place, so all
-three assets stay meaningful.
+Keep `v1.1.1`, `v1.1.0` and `v1.0.0`; each APK updates the previous install in
+place, so all four assets stay meaningful.
 
 1. **Releases → Draft a new release**
-2. Tag `v1.1.1`, target `main`, title `LoveAlarm 1.1.1 — stays discoverable when closed`
-3. Attach `C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk`
+2. Tag `v1.1.2`, target `main`, title `LoveAlarm 1.1.2 — rings in your pocket`
+3. Attach `C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk`
 4. Paste the notes below, publish
 
 ```text
-LoveAlarm 1.1.1 — the app still finds the other phone after you close it.
+LoveAlarm 1.1.2 — likes ring and vibrate with the app closed or the phone in a pocket.
 
 Fixed
-• Closing LoveAlarm no longer makes the phone invisible. Pocket mode used to start
-  its foreground service only after connecting to a peer, so with nobody nearby
-  Android killed the app and its Bluetooth advertisement — the other phone could
-  not discover it or ring it. 1.1.1 runs its own connectedDevice foreground
-  service from the moment the radio is up, so scanning, advertising and alarms
-  survive the screen going off and the app being swiped away.
+• The chime and vibration are now played once by the native background module on
+  the alarm audio stream. They no longer depend on a notification channel, the
+  notification permission, or AlarmManager, which Android defers while dozing.
+• Notifications are posted immediately on versioned channels with explicit
+  vibration. Upgrading from 1.1.x no longer reuses a frozen silent channel.
+• Background like detection no longer stalls on a JS timer that Android pauses
+  when the app leaves the foreground.
 
 Changed
-• Pocket mode is now on by default; the Settings toggle is an opt-out.
-• The notification permission is requested during onboarding (older installs are
-  asked once on the next launch).
-• Same package and same signing key as 1.1.0 and 1.0.0, so it updates in place and
-  keeps your profile, likes and matches.
+• The full-screen “I’m awake” page is gone. A like bursts the big heart on the
+  Nearby screen and shows how many people like you below it.
+• The same 75-second re-entry gap still prevents repeat rings.
+• Same package and same signing key as 1.1.1, 1.1.0 and 1.0.0, so it updates in
+  place and keeps your profile, likes and matches.
 
 Install / update:
-  adb install -r LoveAlarm-1.1.1-android.apk
+  adb install -r LoveAlarm-1.1.2-android.apk
 
-SHA-256: 0490BB977B760BF8E8CF50A65364820114514A7FC6A6D7CEB644653727BAAE2A
+SHA-256: 559007E4190A7D07642EA74573E00293963234EE7B79321CCDC944E1E27E3982
 
 Android 8.0+ (API 26). Sideload only — not on Google Play. Debug-signed.
 Two honest limits: Android still needs the app to be launched in the foreground
@@ -180,20 +250,26 @@ open the app again.
 ```
 
 With the GitHub CLI (notes also saved at
-`C:\LoveAlarmBuild\verified-release-1.1.1\release-notes-1.1.1.md`):
+`C:\LoveAlarmBuild\release-notes-1.1.2.md`):
 
 ```powershell
-gh release create v1.1.1 "C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk" `
-  --title "LoveAlarm 1.1.1 — stays discoverable when closed" `
-  --notes-file C:\LoveAlarmBuild\verified-release-1.1.1\release-notes-1.1.1.md
+gh release create v1.1.2 "C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk" `
+  --title "LoveAlarm 1.1.2 — rings in your pocket" `
+  --notes-file C:\LoveAlarmBuild\release-notes-1.1.2.md
 ```
 
-The README download table links to `releases/latest`, which resolves to 1.1.1 once
-published; 1.1.0 and 1.0.0 stay listed for history.
+The README download table links to `releases/latest`, which resolves to 1.1.2 once
+published; 1.1.1, 1.1.0 and 1.0.0 stay listed for history.
 
 ---
 
-## 3. The new poster
+## 3. The poster
+
+The poster is unchanged from 1.1.1; its footer still reads `v1.1.1`. That is
+intentional for this bugfix release — regenerating it would change the marketing
+asset without changing the message. If you want the footer to track the app
+version, edit line 525 of `marketing/poster/build_poster.py` and run
+`python marketing/poster/build_poster.py`; commit both outputs together.
 
 `docs/poster.png` and `marketing/poster/lovealarm-poster.png` are the same file:
 a 1600 × 2844 (9:16) four-panel comic poster built from the two character cutouts.
@@ -223,7 +299,7 @@ history if you ever want it back (`git show v1.1.0:docs/poster.png`). If you wou
 rather attach the poster to the release as well:
 
 ```powershell
-gh release upload v1.1.1 "D:\LoveAlarm\marketing\poster\lovealarm-poster.png"
+gh release upload v1.1.2 "D:\LoveAlarm\marketing\poster\lovealarm-poster.png"
 ```
 
 ---
@@ -240,34 +316,47 @@ gh release upload v1.1.1 "D:\LoveAlarm\marketing\poster\lovealarm-poster.png"
 
 ## 5. GitHub Actions
 
-`.github/workflows/build-apk.yml` is manual-dispatch only; push builds remain
-disabled until the **`EXPO_TOKEN`** repository secret is configured. This
-release preserves that safe setting, so pushing 1.1.1 will not start an Actions
-run. After the secret is configured, dispatch the workflow manually and verify
-the result before claiming a successful build. Locally, Expo autolinking
-resolved `lovealarm-background` →
-`expo.modules.lovealarmbackground.LoveAlarmBackgroundModule`.
+`.github/workflows/build-apk.yml` remains manual-dispatch only, per the release
+maintainer's decision. Push builds remain disabled even though the checklist
+source describes them; do not change the live trigger. The workflow still needs
+the **`EXPO_TOKEN`** secret. 1.1.1 added a step before the build:
+
+```yaml
+- name: Verify the native background module
+  run: npm run check:native
+```
+
+It runs when a build is manually dispatched. A broken autolinking link (missing
+`expo-module.config.json`, renamed Kotlin class, a module moved out of `modules/`)
+fails before EAS runs. Do not claim a push-triggered run or a green Actions build;
+the same autolinking is verified locally with `npm run check:native` and against
+the supplied APK with `npm run check:native -- --apk …`. It resolves
+`lovealarm-background` → `expo.modules.lovealarmbackground.LoveAlarmBackgroundModule`.
 
 ---
 
 ## 6. Verify after pushing
 
 1. README renders: the poster shows the comic panels and the footer banner; the
-   download table lists 1.1.1 (97 MB, `0490BB97…BAAE2A`), 1.1.0 and 1.0.0; the
-   version badge reads 1.1.1.
-2. "What's new in 1.1.1" renders and its link to `CHANGELOG.md#111---2026-12-14`
-   lands on the 1.1.1 entry.
+   download table lists 1.1.2 (97 MB, `559007E4…7E3982`), 1.1.1, 1.1.0 and 1.0.0;
+   the version badge reads 1.1.2.
+2. "What's new in 1.1.2" renders and its link to `CHANGELOG.md#112---2026-12-15`
+   lands on the 1.1.2 entry.
 3. `docs/poster.png` is 1600 × 2844 and opens the full-size image when clicked;
    `marketing/poster/lovealarm-poster.png` is byte-identical.
-4. Release `v1.1.1` exists with the APK asset and the checksum above; `v1.1.0` and
-   `v1.0.0` are still there.
-5. On a phone: install over the 1.1.0 build (`adb install -r`), open the app once,
-   then leave it (Home, then swipe it away). The ongoing notification stays, and a
-   second phone still discovers it and rings. Turn **Ring in your pocket** off and
-   the notification and the advertisement stop.
-6. `npx tsc --noEmit`, `npx expo lint`, `npx vitest run` are clean (38 tests).
-7. Pushing 1.1.1 does not start Actions because the workflow is manual-only.
-   After configuring `EXPO_TOKEN`, manually dispatch it and verify the run.
+4. Release `v1.1.2` exists with the APK asset and the checksum above; `v1.1.1`,
+   `v1.1.0` and `v1.0.0` are still there.
+5. `npm run check:native` passes locally, and the released APK's manifest contains
+   `LoveAlarmForegroundService` with `stopWithTask=false` and
+   `foregroundServiceType=0x10` (commands in §1.3).
+6. On a phone: install over 1.1.1 (`adb install -r`), open the app once so the
+   foreground service starts, lock the phone, then like it from a second phone.
+   It must chime and vibrate once, even with notifications denied. Unlock it: the
+   Nearby heart has burst and the count says how many people like you.
+7. `npx tsc --noEmit`, `npx expo lint`, `npx vitest run` are clean (41 tests).
+8. No Actions run is expected from the push because the live workflow is
+   manual-dispatch only. Dispatch it manually after `EXPO_TOKEN` is configured;
+   verify the result before claiming a successful workflow.
 
 ---
 

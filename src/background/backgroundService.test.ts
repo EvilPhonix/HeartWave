@@ -4,6 +4,7 @@ interface FakeNativeModule {
   start: () => boolean;
   stop: () => void;
   isRunning: () => boolean;
+  ring: (sound: boolean, vibration: boolean) => void;
 }
 
 async function loadService(options: {
@@ -23,6 +24,7 @@ function fakeNative(overrides: Partial<FakeNativeModule> = {}): FakeNativeModule
     start: vi.fn(() => true),
     stop: vi.fn(() => undefined),
     isRunning: vi.fn(() => true),
+    ring: vi.fn(() => undefined),
     ...overrides,
   };
 }
@@ -42,6 +44,8 @@ describe('background service bridge', () => {
     service.stopBackgroundService();
     expect(native.start).not.toHaveBeenCalled();
     expect(native.stop).not.toHaveBeenCalled();
+    expect(service.ringBackgroundAlert(true, true)).toBe(false);
+    expect(native.ring).not.toHaveBeenCalled();
   });
 
   it('delegates to the Android foreground service', async () => {
@@ -55,6 +59,25 @@ describe('background service bridge', () => {
 
     service.stopBackgroundService();
     expect(native.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('rings the chime and vibration through the native module', async () => {
+    const native = fakeNative();
+    const service = await loadService({ platform: 'android', native });
+
+    expect(service.ringBackgroundAlert(true, false)).toBe(true);
+    expect(native.ring).toHaveBeenCalledWith(true, false);
+  });
+
+  it('reports a failed ring instead of throwing', async () => {
+    const native = fakeNative({
+      ring: () => {
+        throw new Error('MediaPlayer failed');
+      },
+    });
+    const service = await loadService({ platform: 'android', native });
+
+    expect(service.ringBackgroundAlert(true, true)).toBe(false);
   });
 
   it('reports a refusal instead of throwing', async () => {

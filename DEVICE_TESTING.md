@@ -16,25 +16,34 @@ Build and install (both machines must be on the same commit):
 
 ```bash
 npx expo prebuild --platform android --no-install
+npm run check:native            # fails if modules/lovealarm-background is not autolinked
 npx expo run:android            # dev build, or:
 eas build --profile preview --platform android
 ```
 
 To test the release APK, install it over the previous build so the profile and
-likes survive (`adb install -r`). The 1.1.1 APK is signed with the same key as
-1.1.0 and 1.0.0, so Android shows **Update** rather than installing a second app:
+likes survive (`adb install -r`). The 1.1.2 APK is signed with the same key as
+1.1.1, 1.1.0 and 1.0.0, so Android shows **Update** rather than installing a
+second app:
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
+adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk
 ```
 
-1.1.1 changed the background service, so also check the case the release fixes:
-open the app once, press Home, swipe it out of recents, and confirm the ongoing
-notification stays and a second phone can still discover and ring it.
+1.1.2 changes the alarm path, so also check the case the release fixes: with
+both phones close and pocket mode on, lock the phone, then like it from the
+other phone. This phone must chime and vibrate within a few seconds, with no
+notification permission granted, and the Nearby screen must show the heart burst
+and the like count when you unlock it.
 
-If you change notification channel settings and want to test them from scratch,
-clear the app's data instead of just updating — Android freezes a channel's sound
-and audio attributes when the channel is first created.
+The background service case from 1.1.1 still applies: open the app once, press
+Home, swipe it out of recents, and confirm the ongoing notification stays and a
+second phone can still discover and ring it.
+
+If you change notification channel settings, install over the previous build:
+this release deletes the 1.1.x channels and creates `love-alarm-v2` and friends,
+because Android freezes a channel's sound and audio attributes when it is first
+created.
 
 ## 1. Permission and channel
 
@@ -47,9 +56,9 @@ your pocket**, turn it off and on again to be asked again.
 2. Deny it, then try again: the app says notifications are blocked, and the
    service still runs until you turn the toggle off (Android hides its notice).
 
-Uninstall any older build first: Android freezes a channel's sound and audio
-attributes when it is created, so a channel from a previous install keeps the
-old behaviour.
+Updating from 1.1.x is enough for the channel fix: the old channels are deleted
+and the v2 channels are created on the first alarm, so clearing app data is not
+required.
 
 Check in **Android Settings → Apps → LoveAlarm → Notifications**:
 
@@ -77,20 +86,24 @@ module, not from a peer connection, so the first sync is not required.
 1. Keep both phones close, pocket mode on, screen locked.
 2. On phone B, tap the heart for phone A from the Nearby screen.
 3. Phone A must:
-   - show a notification **"Someone nearby likes you"** with the chime,
-   - vibrate if the system allows it,
-   - not show a duplicate banner once the app is opened.
+   - play the chime once from the native background module,
+   - vibrate if Vibration is on and the system allows it,
+   - show a notification **"Someone nearby likes you"** (silent when the chime
+     already rang),
+   - not ring twice for the same like.
 4. Tap the notification. The app opens on **Likes**, the notification clears, and
-   no full-screen overlay appears over it.
+   no full-screen overlay appears.
 5. Like back from phone B's Likes screen (mutual), then repeat: phone A's
    notification should read **"<Name> likes you too"**.
 
 ## 4. App open, then pocketed
 
-1. Open LoveAlarm and wait for the alarm overlay to show for a like.
-2. Immediately lock the screen.
-3. The overlay's audio stops (background playback is disabled) and one
-   notification takes over instead of the chime repeating.
+1. Open LoveAlarm on the Nearby screen and wait for a like.
+2. The big heart must burst in place, the chime must play once, and the count
+   below the heart must show how many people like you.
+3. No full-screen “I’m awake” page appears.
+4. Immediately lock the screen: the chime must not loop, and the notification
+   (where the platform shows one) must not ring a second time.
 
 ## 5. Doze, battery, and OEM behaviour
 
@@ -110,7 +123,8 @@ module, not from a peer connection, so the first sync is not required.
 
 ## 6. Web
 
-- The pocket-mode toggle is disabled; the alarm overlay and demo mode work.
+- The pocket-mode toggle is disabled; the heart animation, chime and demo mode
+  work.
 
 ## What to report back
 

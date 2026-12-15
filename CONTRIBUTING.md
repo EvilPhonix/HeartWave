@@ -16,7 +16,8 @@ The release build uses Node 22 because React Native 0.88 requires
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # vitest run — 32 tests
+npm test            # vitest run - 41 tests
+npm run check:native # autolinking + foreground-service manifest check
 npm run android     # expo run:android
 npm start           # expo start
 ```
@@ -25,7 +26,8 @@ Expo Go does not include the native BLE module. BLE changes must be tested on at
 least two physical Android devices; Demo mode is useful for single-device UI
 checks but does not verify Bluetooth behavior. Pocket mode is on by default and
 uses the local native module in `modules/lovealarm-background`; after changing
-that module, run `npx expo prebuild --platform android` and rebuild the app.
+that module, run `npm run check:native` (it fails if the module is not
+autolinked), then `npx expo prebuild --platform android` and rebuild the app.
 
 The app ships on Android only. iOS is not built or released from this
 repository, so do not add iOS build scripts or platform claims.

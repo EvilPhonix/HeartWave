@@ -11,8 +11,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AlarmOverlay } from '@/alarm/AlarmOverlay';
-import { useAlarmNotifications } from '@/alarm/useAlarmNotifications';
+import { useAlarmAlerts } from '@/alarm/useAlarmAlerts';
 import { useBleLifecycle } from '@/ble/useBleLifecycle';
 import { colors } from '@/ui/theme';
 
@@ -33,7 +32,7 @@ function NativeKeepAwake() {
 
 export default function RootLayout() {
   useBleLifecycle();
-  useAlarmNotifications();
+  useAlarmAlerts();
 
   const [fontsLoaded, fontError] = useFonts({
     DMSans_400Regular,
@@ -74,7 +73,6 @@ export default function RootLayout() {
           }}
         />
       </Stack>
-      <AlarmOverlay />
     </SafeAreaProvider>
   );
 }

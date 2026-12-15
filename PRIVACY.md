@@ -2,7 +2,7 @@
 
 LoveAlarm has no user accounts or app backend. The source contains no analytics, crash-reporting, or advertising integration. The app does not request GPS; Bluetooth signal strength (RSSI) is only an approximate proximity hint.
 
-This page describes the **1.1.1 Android release**. It is a code-based description, not a platform privacy certification.
+This page describes the **1.1.2 Android release**. It is a code-based description, not a platform privacy certification.
 
 ## Data on this phone
 

@@ -1,7 +1,12 @@
 {
   "name": "lovealarm",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    }
+  },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
@@ -45,7 +50,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:native": "node scripts/check-native-module.mjs"
   },
   "private": true
 }

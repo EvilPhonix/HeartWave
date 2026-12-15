@@ -9,6 +9,8 @@ interface LoveAlarmBackgroundNativeModule {
   /** Stops the service. Safe to call when it is not running. */
   stop(): void;
   isRunning(): boolean;
+  /** Plays the bundled chime once and/or vibrates, even with the app closed. */
+  ring(sound: boolean, vibration: boolean): void;
 }
 
 let resolved: LoveAlarmBackgroundNativeModule | null | undefined;
@@ -69,6 +71,28 @@ export function isBackgroundServiceRunning(): boolean {
   }
   try {
     return native.isRunning() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rings the alarm once from native code (Android): the bundled chime on the
+ * alarm stream plus a vibration. This is the pocket path — it does not depend on
+ * a notification channel, which Android freezes at creation and can be muted by
+ * the user, and it does not go through AlarmManager, which Doze defers.
+ *
+ * Returns false when the native module is not in the build (web, Expo Go), so
+ * the caller can fall back to the JS player.
+ */
+export function ringBackgroundAlert(sound: boolean, vibration: boolean): boolean {
+  const native = getNativeModule();
+  if (!native) {
+    return false;
+  }
+  try {
+    native.ring(sound, vibration);
+    return true;
   } catch {
     return false;
   }

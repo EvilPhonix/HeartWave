@@ -5,46 +5,47 @@
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-green" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/version-1.1.1-ff5c8a" alt="Version 1.1.1">
+  <img src="https://img.shields.io/badge/version-1.1.2-ff5c8a" alt="Version 1.1.2">
 </p>
 
 <p align="center">
   <img src="./docs/hero.png" alt="LoveAlarm home screen — an offline Bluetooth dating alarm" width="100%" />
 </p>
 
-> **Privacy notice for version 1.1.1:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. *Ring in your pocket* keeps the phone discoverable and ringable in the background but does not change what is shared. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
+> **Privacy notice for version 1.1.2:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. *Ring in your pocket* keeps the phone discoverable and ringable in the background but does not change what is shared. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
 
 ## Download
 
 | Version | File | Size | SHA-256 | Download |
 |---|---|---|---|---|
-| 1.1.1 | `LoveAlarm-1.1.1-android.apk` | 97 MB | `0490BB97…BAAE2A` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.1.2 | `LoveAlarm-1.1.2-android.apk` | 97 MB | `559007E4…7E3982` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.1.1 | `LoveAlarm-1.1.1-android.apk` | 97 MB | `0490BB97…BAAE2A` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 | 1.1.0 | `LoveAlarm-1.1.0-android.apk` | 94 MB | `B0DEDEC8…C5ADA3` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 | 1.0.0 | `LoveAlarm-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 
 ### Install on your phone
 
-Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.1.1-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
+Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.1.2-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
 
-1.1.1 uses the same application id (`com.lovealarm.nearby`) and the same sideload signing key as 1.0.0 and 1.1.0, so it updates the installed app in place and keeps the local profile, likes and matches. Missed the 1.1.1 change? [It keeps the phone discoverable and ringable after the app is closed](#whats-new-in-111).
+1.1.2 uses the same application id (`com.lovealarm.nearby`) and the same sideload signing key as 1.0.0, 1.1.0 and 1.1.1, so it updates the installed app in place and keeps the local profile, likes and matches. Missed the 1.1.2 change? [It rings and vibrates with the app closed or the phone in a pocket](#whats-new-in-112).
 
 ### Requirements
 
 Android 8.0 (API 26) or newer. Two phones are needed for real discovery; Demo mode works on one phone.
 
-### What's new in 1.1.1
+### What's new in 1.1.2
 
-Closing LoveAlarm no longer makes the phone invisible. Before this release the
-background service only started *after* a link to another phone succeeded, so
-with nobody nearby Android killed the app and its Bluetooth advertisement within
-seconds — the other phone could not find it or ring it. 1.1.1 ships its own
-`connectedDevice` foreground service (`modules/lovealarm-background`) that starts
-with the radio and stops only when **Ring in your pocket** is turned off, so
-scanning, advertising and alarms survive the screen going off and the app being
-swiped away. Pocket mode is now **on by default**, with the opt-out still in
-Settings, and the notification permission is requested during onboarding.
+Likes now ring in your pocket. The chime and vibration are played once by the
+native background module on the alarm audio stream, so they no longer depend on
+a notification channel, the notification permission, or Android's Doze-friendly
+alarm scheduler. Notifications are posted immediately on versioned channels
+with explicit vibration, and background sync no longer waits on a JS timer that
+React Native pauses, so like detection keeps running. The full-screen “I’m
+awake” page is gone: a like bursts the big heart on the Nearby screen and shows
+how many people like you below it, while the same 75-second re-entry gap still
+prevents repeat rings.
 
-Full notes: [CHANGELOG](./CHANGELOG.md#111---2026-12-14).
+Full notes: [CHANGELOG](./CHANGELOG.md#112---2026-12-15).
 
 ---
 
@@ -69,8 +70,8 @@ profile or likes.
   Names and photos appear on the Likes screen only after a mutual like — the
   profile itself was already exchanged over Bluetooth (see below).
 - **Alarm** — when a like is first seen (and again after that person leaves and
-  comes back), the phone loops the bundled `love_alarm.mp3` chime and pulses
-  haptics until dismissed.
+  comes back), the phone plays the bundled `love_alarm.mp3` once and vibrates;
+  the big heart on the Nearby screen bursts and the count below it updates.
 - **Mutual reveal** — once you both like each other, both Likes screens reveal
   the name and photo, and the alarm can show who it is.
 - **Likes count** — the Likes tab shows how many nearby people like you, with a
@@ -164,7 +165,7 @@ Every APK produced from this repo uses the same application id
 replaces the installed app in place and keeps the profile and likes:
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
+adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.2-android.apk
 ```
 
 Opening the APK in a file manager offers **Update** as well. Android only shows
@@ -268,16 +269,21 @@ Encounter state is deduplicated by stable `userId`.
 - ring again only after they have been out of range for 75 seconds,
 - never more than once per 20 seconds for the same person.
 
-The alarm uses one bundled MP3, `assets/sounds/love_alarm.mp3`. The overlay
-loops it, pulses haptics up to nine times, and always shows a visual alert so a
-silent phone still communicates the event. The chime follows media volume; the
-visual and haptic alert still fire when sound cannot play.
+The alarm uses one bundled MP3, `assets/sounds/love_alarm.mp3`, and rings once
+per like. On Android the chime and vibration are played by the native background
+module, so they work with the app closed or the phone in a pocket; elsewhere the
+app plays the same file while it is in front. The visual alert is the big heart
+on the Nearby screen, which bursts in place, with the number of people who like
+you below it. The chime follows alarm volume; vibration and the heart animation
+still fire when sound cannot play.
 
 When **Settings → Ring in your pocket** is on (Android, the default), a like that
-lands while the app is not visible is also posted as a local notification on the
-`love-alarm` channel, and tapping it opens the Likes screen. Android 8+ takes a
-notification's sound from its channel, so the app also creates a silent channel
-and uses it when the app's Sound setting is off.
+lands while the app is not visible also posts a local notification, and tapping
+it opens the Likes screen. Android 8+ takes a notification's sound from its
+channel, so the app creates a loud channel, a vibrate-only channel, and a silent
+channel (used when the native chime already ran). Channel ids are versioned
+(`love-alarm-v2` and friends) because Android freezes channel settings at
+creation, and the 1.1.x channels are deleted on upgrade.
 
 Pocket mode runs the app's own `connectedDevice` foreground service from the
 first moment the radio work is up. It does not depend on connecting to another
@@ -323,13 +329,15 @@ src/
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
 npm test            # vitest run
+npm run check:native # asserts modules/lovealarm-background is autolinked (Android)
 npm run android     # expo run:android
 npm start           # expo start
 ```
 
 Tests cover the wire protocol and profile framing, the mutual/privacy selectors,
-the ring policy, and the notification copy (32 tests). They do not exercise the
-native BLE stack.
+the ring policy, the notification copy and the background-service bridge
+(41 tests). They do not exercise the native BLE stack, and they cannot see the
+Gradle manifest merge, so run `npm run check:native` before building the APK.
 
 ## Data and reset
 
