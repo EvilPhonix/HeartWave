@@ -2,6 +2,23 @@
 
 All notable changes to LoveAlarm are documented here.
 
+## [1.1.1] - 2026-12-14
+
+### Fixed
+
+- **LoveAlarm stays discoverable and ringable when the app is closed.** The
+  background service no longer depends on holding a connection to another
+  LoveAlarm phone, which meant no service ever started when nobody was nearby and
+  Android killed the app (and its advertisement and GATT server) shortly after it
+  left the foreground. A new local native module
+  (`modules/lovealarm-background`) runs the app's own `connectedDevice`
+  foreground service from the moment the radio is up, so scanning, advertising
+  and alarms survive the screen going off and the app being swiped away.
+- Pocket mode is now **on by default** and can still be turned off in Settings.
+  Existing installs are migrated to the new default once. The notification
+  permission is requested after onboarding instead of only when toggling the
+  setting.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
@@ -48,9 +65,9 @@ All notable changes to LoveAlarm are documented here.
 - RSSI is an approximate proximity signal, not location; the app does not request
   GPS or keep location history.
 - The included APK uses Android debug signing and is not suitable for Google Play.
-- Pocket mode can only start while the app is in the foreground and needs a
-  nearby LoveAlarm phone to hold the link; some OEM battery managers still freeze
-  background work.
+- **Known limitations** section now states that force stop, reboot, and OEM
+  battery managers can still end pocket mode. Pocket mode can only start while
+  the app is in the foreground, but no nearby phone is required.
 
 ## [1.0.0] - 2026-12-10
 

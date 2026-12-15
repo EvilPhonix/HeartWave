@@ -12,6 +12,11 @@ import {
 } from 'expo-ble-kit';
 import { Platform } from 'react-native';
 
+import {
+  isBackgroundServiceRunning,
+  startBackgroundService,
+  stopBackgroundService,
+} from '@/background/backgroundService';
 import { aliasFor } from '@/core/ids';
 import {
   MAX_PROFILE_BYTES,
@@ -44,18 +49,6 @@ const PROFILE_WAIT_MS = 3_500;
 const MAX_PARALLEL_SYNCS = 2;
 /** Stop retrying and counting a peripheral once its advertisements stop. */
 const DISCOVERY_TTL_MS = 30_000;
-/** Retry interval for the pocket-mode anchor, so a failed link is not hammered. */
-const POCKET_RETRY_MS = 15_000;
-/** An advertisement this fresh is safe to connect to; older ids may have rotated. */
-const POCKET_FRESH_MS = 5_000;
-const POCKET_RECONNECT = {
-  // ~60 s of retries (2+4+8+16+30). Android rotates BLE addresses, so a link
-  // that stays down this long is usually a new address; the scan has to find it
-  // again and the anchor is replaced instead of retrying a dead address forever.
-  maxAttempts: 5,
-  initialDelayMs: 2_000,
-  maxDelayMs: 30_000,
-} as const;
 
 interface CentralState {
   senderId: string;
@@ -78,16 +71,16 @@ let lastSyncEpoch = 0;
 let radioNeedsRestart = false;
 
 /**
- * Pocket mode keeps one connection open with `keepAliveInBackground`, which is
- * what makes Android run a foreground service and stop the OS from freezing the
- * scan while the screen is off. Off unless the person turns it on in Settings.
+ * Pocket mode (Android) runs a foreground service owned by this app for as long
+ * as the radio work is up. That is what stops Android from freezing the scan
+ * with the screen off and, more importantly, from killing the process (and with
+ * it the advertisement and GATT server) when the app is closed or swiped away.
+ * It deliberately does not depend on a peer connection: nobody has to be nearby
+ * for this phone to stay discoverable.
  */
 let pocketMode = false;
-let pocketPeripheral: Peripheral | null = null;
-let pocketPeripheralId: string | null = null;
-let pocketListener: Subscription | null = null;
-let pocketPendingId: string | null = null;
-let lastPocketAttempt = 0;
+/** True once the native keep-alive service is up for this radio session. */
+let backgroundServiceActive = false;
 
 /** Peripheral id -> when its advertisement was last seen. */
 const discovered = new Map<string, number>();
@@ -287,111 +280,58 @@ function registerGattServer(gattServer: GattServer): void {
   });
 }
 
-function releasePocketAnchor(): void {
-  const peripheral = pocketPeripheral;
-  const anchorId = pocketPeripheralId;
-  pocketPeripheral = null;
-  pocketPeripheralId = null;
-  pocketPendingId = null;
-  pocketListener?.remove();
-  pocketListener = null;
-  if (anchorId) {
-    activePeripherals.delete(anchorId);
-  }
-  if (peripheral && peripheral.state !== 'disconnected') {
-    void peripheral.disconnect().catch(() => undefined);
-  }
-}
-
 /**
- * Connects to one discovered peer and holds that link open. The connection
- * itself is not special; it exists so Android keeps a `connectedDevice`
- * foreground service (and therefore this process and its scan) alive.
+ * Starts the keep-alive foreground service if pocket mode is on and the radio is
+ * actually up. Called while the app is in the foreground (Android 12+ refuses a
+ * start from the background); once it runs, closing the app no longer stops the
+ * advertisement, GATT server, scan or alarms.
  */
-async function ensurePocketAnchor(): Promise<void> {
+function ensureBackgroundService(): void {
   if (
     !pocketMode ||
-    pocketPeripheralId ||
-    pocketPendingId ||
     !desiredRunning ||
+    !radioRunning ||
     Platform.OS !== 'android'
   ) {
     return;
   }
-  const now = Date.now();
-  if (now - lastPocketAttempt < POCKET_RETRY_MS) {
+  if (!useAppStore.getState().profile) {
     return;
   }
-  // Only anchor to a peer that advertised in the last few seconds. A stale id
-  // (Android rotates BLE addresses) would otherwise be retried until it expires.
-  const candidate = Array.from(discovered.entries()).find(
-    ([id, seenAt]) =>
-      now - seenAt < POCKET_FRESH_MS && !inFlight.has(id) && !activePeripherals.has(id)
-  )?.[0];
-  if (!candidate) {
+  // Trust the native service over our flag: Android may have stopped it while
+  // the radio work kept running (or refused the first start).
+  if (backgroundServiceActive && isBackgroundServiceRunning()) {
     return;
   }
-
-  lastPocketAttempt = now;
-  pocketPendingId = candidate;
-  const peripheral = BleManager.getPeripheral(candidate);
-  try {
-    BleManager.android.setForegroundServiceNotification({
-      title: 'LoveAlarm is listening',
-      text: 'Watching for nearby hearts while the screen is off.',
-      channelName: 'Background listening',
-      smallIcon: 'notification_icon',
-    });
-    await peripheral.connect({
-      timeoutMs: CONNECT_TIMEOUT_MS,
-      autoDiscover: true,
-      keepAliveInBackground: true,
-      reconnect: POCKET_RECONNECT,
-      android: { requestMtu: 517, autoConnect: false },
-    });
-
-    if (!pocketMode || !desiredRunning) {
-      pocketPendingId = null;
-      await peripheral.disconnect().catch(() => undefined);
-      return;
-    }
-
-    pocketPeripheral = peripheral;
-    pocketPeripheralId = candidate;
-    pocketPendingId = null;
-    pocketListener = peripheral.addConnectionStateListener((state) => {
-      if (state === 'disconnected' && pocketPeripheralId === candidate) {
-        pocketPeripheral = null;
-        pocketPeripheralId = null;
-        pocketListener?.remove();
-        pocketListener = null;
-        lastPocketAttempt = 0;
-        void ensurePocketAnchor();
-      }
-    });
-  } catch (error) {
-    pocketPendingId = null;
+  if (startBackgroundService()) {
+    backgroundServiceActive = true;
+  } else {
+    backgroundServiceActive = false;
     if (__DEV__) {
-      console.warn(`[LoveAlarm] pocket anchor failed: ${String(error)}`);
+      console.warn('[LoveAlarm] keep-alive foreground service could not start');
     }
   }
 }
 
+function stopBackgroundServiceIfNeeded(): void {
+  backgroundServiceActive = false;
+  stopBackgroundService();
+}
+
 /**
- * Turns the always-on listening anchor on or off. The lifecycle hook keeps this
- * in sync with the `backgroundAlerts` setting; it is a no-op off Android.
+ * Turns pocket mode on or off. The lifecycle hook keeps this in sync with the
+ * `backgroundAlerts` setting; it is a no-op off Android.
  */
 export function setPocketMode(enabled: boolean): void {
   if (pocketMode === enabled) {
     return;
   }
   pocketMode = enabled;
-  if (!enabled) {
-    releasePocketAnchor();
-    return;
+  if (enabled) {
+    ensureBackgroundService();
+  } else {
+    stopBackgroundServiceIfNeeded();
   }
-  lastPocketAttempt = 0;
-  void ensurePocketAnchor();
 }
 
 function scheduleSync(peripheralId: string, force = false): void {
@@ -474,13 +414,6 @@ async function syncPeer(peripheralId: string): Promise<void> {
   }
 
   const peripheral = BleManager.getPeripheral(peripheralId);
-  // A pending anchor owns the connect; the anchor itself syncs once it is up.
-  if (peripheralId === pocketPendingId) {
-    return;
-  }
-  if (peripheralId === pocketPeripheralId && peripheral.state === 'reconnecting') {
-    return;
-  }
   activePeripherals.set(peripheralId, peripheral);
   let subscription: Subscription | null = null;
   let resolveProfile: (() => void) | null = null;
@@ -625,9 +558,7 @@ async function syncPeer(peripheralId: string): Promise<void> {
   } finally {
     subscription?.remove();
     activePeripherals.delete(peripheralId);
-    // The pocket anchor must survive the sync that used it, otherwise the
-    // foreground service stops as soon as the first sync finishes.
-    if (peripheral.state === 'connected' && pocketPeripheralId !== peripheralId) {
+    if (peripheral.state === 'connected') {
       await peripheral.disconnect().catch(() => undefined);
     }
   }
@@ -674,9 +605,6 @@ function startScanning(): void {
         }
       }
       setStatus({ scanning: true, nearbySeen: discovered.size });
-      if (pocketMode) {
-        void ensurePocketAnchor();
-      }
     },
     handleScanError
   );
@@ -846,6 +774,7 @@ async function performStart(): Promise<void> {
       error: null,
     });
     radioRunning = true;
+    ensureBackgroundService();
   } catch (error) {
     if (desiredRunning) {
       setStatus({
@@ -861,7 +790,10 @@ async function performStart(): Promise<void> {
 
 async function cleanupResources(): Promise<void> {
   radioRunning = false;
-  releasePocketAnchor();
+  // The keep-alive service is tied to pocket mode, not to one radio session:
+  // stopBle() also runs during a Bluetooth adapter restart (restartBle), and
+  // Android 12+ would refuse to start the service again from the background.
+  // It is stopped by setPocketMode(false) instead.
   scan?.stop();
   scan = null;
   stateSubscription?.remove();
@@ -909,6 +841,9 @@ export function startBle(): Promise<void> {
   // The lifecycle hook calls this on every app-state change; re-running the
   // setup while the radio work is up would open a second scan and GATT server.
   if (radioRunning) {
+    // But do use the moment the app is back in front to start the keep-alive
+    // service if Android refused the start while the app was in the background.
+    ensureBackgroundService();
     return Promise.resolve();
   }
   startTask = performStart().finally(() => {

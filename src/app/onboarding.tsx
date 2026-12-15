@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 
+import { prepareAlarmNotifications } from '@/alarm/notifications';
 import { pickAndPreparePhoto, type SelectedPhoto } from '@/lib/photos';
 import { useAppStore } from '@/store/appStore';
 import { Button, Card, Screen } from '@/ui/components';
@@ -65,6 +66,11 @@ export default function OnboardingScreen() {
       photoBase64: photo?.base64 ?? null,
       photoMime: photo?.mime ?? null,
     });
+    // Pocket mode is on by default. Ask for notification permission here so the
+    // ongoing "listening" notice and nearby alarm chimes are allowed to show.
+    if (Platform.OS === 'android') {
+      await prepareAlarmNotifications();
+    }
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => undefined
     );

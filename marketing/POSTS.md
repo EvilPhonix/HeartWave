@@ -1,13 +1,12 @@
-# LoveAlarm — launch posts (1.1.0, Android)
+# LoveAlarm — launch posts (1.1.1, Android)
 
 Repository: https://github.com/EvilPhonix/lovealarm
 Direct APK: https://github.com/EvilPhonix/lovealarm/releases/latest
 Everything below is written to match what the app actually does. Keep the "honest limits" lines in — they are part of the pitch.
 
 > Privacy rule for this copy: the app **masks** one-sided likes, it does not make
-> the profile anonymous. The display name travels over Bluetooth during
-> discovery, and a nearby phone can request the profile, including an optional
-> photo, before a mutual like. Say "masked", "not shown in the app", or "hidden
+> the profile anonymous. The display name and photo travel over Bluetooth to
+> nearby phones on every sync. Say "masked", "not shown in the app", or "hidden
 > until mutual" — never "private", "anonymous profile", "nothing leaves the
 > phone" or "names and photos stay private".
 
@@ -39,9 +38,8 @@ github.com/EvilPhonix/lovealarm
 
 Built with Expo + React Native + TypeScript. Android 8.0+.
 
-One honest caveat: masking is a UI rule, not encryption. Your display name is
-sent during discovery, and a nearby LoveAlarm phone can request your profile,
-including an optional photo, before a mutual like — don't put anything in your
+One honest caveat: masking is a UI rule, not encryption. Your name and photo
+are sent over Bluetooth to nearby LoveAlarm phones — don't put anything in your
 profile you wouldn't show the room.
 
 #buildinpublic #opensource #reactnative #expo #bluetooth #androiddev
@@ -83,9 +81,8 @@ a locked heart instead of a name. Names and photos appear in the app once the
 like is mutual; the alarm rings on the first sighting, stays quiet while that
 person is nearby, and rings again if they leave and come back.
 
-Worth saying plainly: your display name is sent during discovery, and nearby
-phones can request your profile, including an optional photo, before a mutual
-like. The app masks one-sided likes in its interface — that is masking, not
+Worth saying plainly: your display name and photo are exchanged with nearby
+phones on every sync. The app hides them until a match — that is masking, not
 encryption, and it is the trade-off for having no accounts at all.
 
 1.1 adds "Ring in your pocket": tap it once and the app keeps listening with
@@ -123,10 +120,9 @@ The whole product is two phones exchanging likes over Bluetooth LE:
 • Identity is read per peer: a name plus a per-reader `likesYou` flag. A like is
   written as a directed message, so the receiver can tell that this specific
   peer likes them.
-• The Likes screen masks one-sided admirers. The display name is sent during
-  discovery; a peer can request the profile (name + optional photo) when it is
-  missing or outdated, with no mutual-like check — masking is a UI rule, not
-  anonymity on the wire.
+• The Likes screen masks one-sided admirers. The profile (name + photo) is
+  requested on every sync, so masking is a UI rule, not anonymity on the wire —
+  a deliberate trade-off for having no accounts.
 • Profile photos are length-prefixed and chunked to the negotiated MTU, then
   reassembled with duplicate and out-of-order handling.
 • A ring policy decides when to alarm: first sighting rings, a 20s minimum gap
@@ -162,8 +158,12 @@ shipped a scan alive through Doze.
 
 ## Poster
 
-**File:** `poster/lovealarm-poster.png` (1600×2263, 2x = 3200×4526 — print-ready at A3/A4)
-**Alt text:** Full-length poster: LoveAlarm wordmark, tagline "Your phone rings when someone nearby likes you", badges "Android 8.0+", "Open source · MIT", "Free APK", a large phone mockup of the alarm screen, three feature cards (finds people not feeds / rings in your pocket / one-sided likes stay masked), the repository URL and a QR code.
+**File:** `poster/lovealarm-poster.png` (1600×2844, 9:16 — the same file ships as `docs/poster.png`)
+**Alt text:** Four-panel comic poster. Panel 1: a boy on a city street, a girl on a cherry-blossom street, caption "Two people. One secret. They secretly liked each other on LoveAlarm… but neither knew." Panel 2: "Just one street apart…" with both walking toward each other and cyan Bluetooth LE waves between their phones. Panel 3: both look at their phones with two pink "Someone nearby likes you / R-RING! R-RING!" alert cards and a bubble "MUTUAL MATCH! You both said yes." Footer: the LoveAlarm wordmark, "Rings when someone who likes you is close.", "PUBLIC BETA TEST · v1.1.1 · ANDROID 8.0+", "Offline · Bluetooth LE · Open Source · MIT", `github.com/EvilPhonix/lovealarm`, and a phone mockup of the "Someone nearby likes you" screen.
+
+Rebuild it with `python marketing/poster/build_poster.py` — it uses the committed character cutouts in `marketing/poster/characters/`, the app icon and the app's own DM Sans.
+
+Use it for a printed wall poster, a story/post attachment, or the repo's social preview image.
 
 Use it for a printed wall poster, a story/post attachment, or the repo's social preview image.
 

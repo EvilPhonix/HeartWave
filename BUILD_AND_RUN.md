@@ -2,8 +2,10 @@
 
 ## 📦 APK Build (Recommended: EAS Cloud)
 
-> **This machine has no JDK / Android SDK / EAS login, so a local `./gradlew assembleRelease` or `eas build` cannot run here.**
-> Use the commands below on a machine that has them, or in GitHub Actions / any CI with the Expo token.
+> **Local toolchain on this machine:** JDK 21, Android SDK 37 and NDK live in `C:\LoveAlarmBuild` (`tools\jdk\jdk-21.0.13.1+2`, `sdk`).
+> There is no EAS login, so builds are done locally with `C:\LoveAlarmBuild\run-build-release6.cmd`
+> (sets `JAVA_HOME` / `ANDROID_HOME`, then runs `gradlew.bat assembleRelease --no-daemon`).
+> The commands below work on any machine that has the toolchain, or in GitHub Actions / any CI with the Expo token.
 
 ### 1. One-time EAS setup (on your machine)
 
@@ -32,31 +34,38 @@ The command prints a URL like `https://expo.dev/accounts/<you>/projects/lovealar
 eas build --profile production --platform android
 ```
 
-### 4. Local Gradle build (only if you have Android Studio + JDK 17 + SDK 34)
+### 4. Local Gradle build (JDK 21 + Android SDK 37 + NDK 27 + CMake 3.31.6)
 
 ```bash
 # Generate native android/ios folders (CNG)
-npx expo prebuild --platform android --clean
+npx expo prebuild --platform android --no-install
 
-# Build release APK
+# Build release APK (on this machine, run C:\LoveAlarmBuild\run-build-release6.cmd instead,
+# or set JAVA_HOME / ANDROID_HOME to C:\LoveAlarmBuild\tools\jdk\jdk-21.0.13.1+2 and C:\LoveAlarmBuild\sdk)
 cd android
 ./gradlew assembleRelease
 # Output: android/app/build/outputs/apk/release/app-release.apk
 ```
 
+**Windows long paths:** a clean native build writes object paths longer than
+260 characters (react-native-gesture-handler codegen). The ninja 1.10.2 bundled
+with CMake 3.22.1 fails with `Filename longer than 260 characters`; use ninja
+1.12.1+ (from CMake 3.31.6) and keep Windows `LongPathsEnabled=1`. On this
+machine `sdk\cmake\3.22.1\bin\ninja.exe` was replaced with the 1.12.1 binary
+(backup: `ninja.exe.1.10.2.bak`).
+
 ### 5. Ship it as an update, not a second app
 
-Every build from this repo keeps the application id `com.lovealarm.nearby`.
-Android updates an existing installation only when signing certificates match;
-debug signing keys can differ between build environments. If Android rejects an
-update, uninstalling the old copy first will erase its local profile and likes:
+Every build from this repo keeps the application id `com.lovealarm.nearby` and
+the same sideload key, so a new APK replaces the installed app and keeps the
+store (profile, likes, matches):
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk
+adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
 ```
 
 Bump `expo.android.versionCode` in `app.json` for every release (1.0.0 = 1,
-1.1.0 = 2, ...). Opening the APK on the phone shows **Update** instead of
+1.1.0 = 2, 1.1.1 = 3, ...). Opening the APK on the phone shows **Update** instead of
 **Install** as long as the installed copy came from the same key. Switching to
 an EAS or Play-signed build changes the key, and Android then requires one
 uninstall first.
@@ -79,10 +88,10 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 | Layer | Minimum | Recommended |
 |-------|---------|-------------|
 | **OS** | Windows 10 64-bit / macOS 13+ / Ubuntu 22.04+ | Same |
-| **Node.js** | 20 LTS | 20 LTS |
+| **Node.js** | 22 LTS (`^22.13.0 || ^24.3.0 || >=26`) | 22 LTS |
 | **npm / Bun** | npm 10+ or Bun 1.1+ | Bun 1.1+ |
-| **JDK** | 17 (Temurin / Microsoft Build) | 17 |
-| **Android SDK** | API 34, Build-Tools 34.0.0, Platform-Tools, NDK r26 | Same |
+| **JDK** | 21 | 21 |
+| **Android SDK** | API 37, Build-Tools 37.0.0, Platform-Tools, NDK 27.1.12297006, CMake 3.31.6 (or CMake 3.22.1 with ninja 1.12.1+) | Same |
 | **Android device/emulator** | Android 8.0 (API 26), Bluetooth LE, 2 GB RAM | Android 13+, 4 GB RAM, BLE 5.0 |
 | **Expo account** | Free tier | Free / Production |
 | **EAS CLI** | `npm i -g eas-cli@latest` | Same |
@@ -97,9 +106,9 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 | **Development build** | `expo-ble-kit` contains native code → **Expo Go will not work**. Install the `.apk` from EAS or `npx expo run:android`. |
 | **Bluetooth permissions** | Android 12+: “Nearby devices” runtime permission, requested on first launch. |
 | **Bluetooth hardware** | Phone must support **Bluetooth Low Energy (LE) Central + Peripheral**. Most phones since ~2014 do. |
-| **Foreground by default** | App must stay **open and visible**. Locking the screen or switching apps stops scanning, advertising, and alarms unless **Settings → Ring in your pocket** (Android) is on. |
+| **Background by default (Android)** | **Settings → Ring in your pocket** is on by default. Its own `connectedDevice` foreground service keeps advertising, the GATT server, scanning, and alarms alive with the screen off or the app closed. With it off, the app must stay open and visible. |
 | **Two devices for real testing** | One device can run **Demo mode** (Settings → Demo mode) to simulate peers, likes, and the alarm. |
-| **Notification permission** | Android 13+: requested when you turn on **Ring in your pocket**. The channel uses the alarm audio stream, so the chime rings at alarm volume. |
+| **Notification permission** | Android 13+: requested after onboarding (or when you turn on **Ring in your pocket**). The alarm channel uses the alarm audio stream, so the chime rings at alarm volume. |
 | **Sound file** | Bundled `assets/sounds/love_alarm.mp3` (77 KB). The in-app overlay follows media volume; the pocket notification rings on the alarm stream. |
 | **Photo permission** | Only when user taps “Choose a profile photo”. Compressed to 320 px JPEG on-device. |
 | **Storage** | All data in `AsyncStorage` key `lovealarm-store-v1`. Settings → “Erase this phone’s data” wipes it. |
@@ -153,7 +162,7 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 - **Retry Bluetooth setup** button when not active.
 - Foreground note: explains that locking the phone stops listening, or confirms pocket mode is on.
 - **Alerts**: Alarm sound toggle, Vibration toggle, **Preview** button (plays alarm locally).
-- **Ring in your pocket** toggle (Android): asks for notification permission, then keeps an anchor connection and a `connectedDevice` foreground service so likes arrive as notifications with the screen off.
+- **Ring in your pocket** toggle (Android, on by default): asks for notification permission, then runs the app's `modules/lovealarm-background` foreground service so the phone stays discoverable and likes arrive as notifications with the screen off or the app closed.
 - **Demo mode** toggle: pauses real BLE, injects 5 peers, 2 secret likes, 1 mutual match.
 - **Test ring** button in demo mode.
 - **Privacy & local data**: 4 info cards (No servers / Mutual reveal / Proximity not GPS / Start fresh).
@@ -181,7 +190,7 @@ account (`npx eas-cli@latest build --platform ios --profile production`).
 - Service UUID `f0e1d2c3-b4a5-4678-9abc-def012340001`.
 - Characteristics: Identity (read, per-reader `likesYou`), Inbox (write hello/like/profile_request), Profile (notify chunked frames).
 - Sync loop per peer: connect → MTU → hello → read identity → subscribe profile → write directed like → disconnect.
-- Pocket mode (Android, opt-in): keeps one discovered peer connected with `keepAliveInBackground` so the OS runs a foreground service; that anchor is skipped by the sync disconnect and re-established when it drops.
+- Pocket mode (Android, default on): `modules/lovealarm-background` runs a `connectedDevice` foreground service for as long as the radio is up, so the process (and the JS runtime, advertisement, GATT server and scan) survives the app being closed. It does not need a peer connection.
 - Encounter deduplication by stable `userId`.
 - Rate limits: success 10 s, failure 25 s, discovery TTL 30 s.
 - Automatic adapter recovery on `bluetooth-off` / `unsupported` / `error`.
@@ -306,7 +315,7 @@ src/
 
 ## ⚠️ Known Limitations (MVP)
 
-1. **Foreground only** — background scanning/advertising/alarms not implemented.
+1. **Background work is Android-only** — pocket mode requires the app's foreground service; a force stop, reboot, or OEM battery manager can still end it.
 2. **Silent mode** mutes audio; visual + haptics still fire.
 3. **RSSI ≈ distance** — no GPS, no trilateration.
 4. **No authentication** — offline BLE cannot verify peer identity.

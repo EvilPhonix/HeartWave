@@ -11,7 +11,7 @@ and in GitHub's zoomed image view.
 | `screens.png` | 3200 × 1920 | README "Screens" section |
 | `protocol.png` | 3200 × 1960 | README "How the phones talk" section |
 | `alarm-policy.png` | 3200 × 1280 | README alarm-policy section |
-| `poster.png` | 3200 × 4526 | Printable poster / A3-A4 handout |
+| `poster.png` | 1600 × 2844 | Printable 9:16 comic poster, also `marketing/poster/lovealarm-poster.png` |
 | `screenshots/01…08-*.png` | 1170 × 2532 | Individual screens for issues, PRs, release notes |
 
 All of these are Android-first: the poster, hero and social preview carry the

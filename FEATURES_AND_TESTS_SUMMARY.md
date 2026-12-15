@@ -108,8 +108,10 @@ Key test coverage:
 ## Areas Not Covered (MVP scope)
 
 - Background Bluetooth discovery on other platforms — this release targets
-  Android; **Ring in your pocket** is the supported way to keep listening with
-  the screen off
+  Android; **Ring in your pocket** (on by default) keeps advertising, scanning,
+  and alarms alive with the screen off or the app closed
+- Pocket mode cannot survive a force stop, a reboot, or an OEM battery manager
+  that ignores foreground services
 - Expo Go cannot run the BLE module; a development build is required
 - Camera roll integration beyond photo selection for profile
 - Over-the-air updates via EAS Update

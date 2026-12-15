@@ -138,7 +138,9 @@ export const useAppStore = create<AppState>()(
         sound: true,
         vibration: true,
         demoMode: false,
-        backgroundAlerts: false,
+        // On by default: without the background service the phone stops
+        // advertising the moment the app is closed, so nobody can find or ring it.
+        backgroundAlerts: true,
       },
       ble: initialBleStatus,
       activeAlarm: null,
@@ -395,7 +397,20 @@ export const useAppStore = create<AppState>()(
     {
       name: 'lovealarm-store-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = persisted as Partial<AppState> | undefined;
+        if (version < 2 && state?.settings) {
+          // Older builds defaulted pocket mode to off, which left the phone
+          // invisible whenever the app was closed. Turn it on once; the Settings
+          // toggle still lets the person opt out again.
+          return {
+            ...state,
+            settings: { ...state.settings, backgroundAlerts: true },
+          } as AppState;
+        }
+        return (state ?? {}) as AppState;
+      },
       partialize: (state) => ({
         profile: state.profile,
         likes: state.likes,

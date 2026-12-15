@@ -7,7 +7,9 @@ import {
   dismissAlarmNotifications,
   installAlarmNotificationHandler,
   postAlarmNotification,
+  prepareAlarmNotifications,
 } from '@/alarm/notifications';
+import { useStoreHydrated } from '@/hooks/useStoreHydrated';
 import { useAppStore } from '@/store/appStore';
 
 function targetFrom(response: Notifications.NotificationResponse | null): Href | null {
@@ -23,6 +25,38 @@ function targetFrom(response: Notifications.NotificationResponse | null): Href |
  */
 export function useAlarmNotifications(): void {
   const router = useRouter();
+  const hydrated = useStoreHydrated();
+
+  // Pocket mode is on by default, but the alarm notification (and the ongoing
+  // "listening" notice) needs Android 13's notification permission. New people
+  // are asked at onboarding; ask once here for installs that predate that.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !hydrated) {
+      return;
+    }
+    const { profile, settings } = useAppStore.getState();
+    if (!profile || !settings.backgroundAlerts) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const current = await Notifications.getPermissionsAsync();
+        if (cancelled || current.granted || !current.canAskAgain) {
+          return;
+        }
+        if (current.status !== 'undetermined') {
+          return;
+        }
+        await prepareAlarmNotifications();
+      } catch {
+        // A denied permission must not break the app; Settings can retry.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated]);
 
   useEffect(() => {
     if (Platform.OS === 'web') {

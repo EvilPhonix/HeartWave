@@ -72,7 +72,7 @@ export default function SettingsScreen() {
       const permission = await prepareAlarmNotifications();
       if (permission === 'granted') {
         setPocketNote(
-          'Android shows an ongoing “listening” notification once a nearby phone is in range.'
+          'Android keeps an ongoing “listening” notification while pocket mode is on.'
         );
         setSetting('backgroundAlerts', true);
         return;
@@ -148,7 +148,7 @@ export default function SettingsScreen() {
                   : ble.error ??
                     (ble.phase === 'active'
                       ? settings.backgroundAlerts
-                        ? 'Pocket mode keeps the Bluetooth radio running with the screen off.'
+                        ? 'Pocket mode keeps you discoverable with the screen off or LoveAlarm closed.'
                         : 'Bluetooth is scanning for LoveAlarm services and making you discoverable.'
                       : 'LoveAlarm reads people nearby only while this app is open in the foreground.')}
               </Text>
@@ -192,8 +192,8 @@ export default function SettingsScreen() {
             />
             <Text style={styles.foregroundText}>
               {settings.backgroundAlerts
-                ? 'Pocket mode is on. Locking the phone keeps listening while a nearby phone is in range; likes arrive as notifications.'
-                : 'Locking the phone or leaving the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to keep listening.'}
+                ? 'Pocket mode is on. Other phones can still find and ring you with the screen off or LoveAlarm closed.'
+                : 'Locking the phone or closing the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to stay discoverable.'}
             </Text>
           </View>
         </View>
@@ -221,7 +221,7 @@ export default function SettingsScreen() {
             title="Ring in your pocket"
             description={
               pocketSupported
-                ? 'Keeps Bluetooth listening with the screen off and posts a notification when someone likes you.'
+                ? 'Keeps you discoverable and ringable with the screen off or the app closed. Android shows an ongoing notification.'
                 : 'Android only. Without it, locking the phone stops scanning.'
             }
             value={settings.backgroundAlerts}

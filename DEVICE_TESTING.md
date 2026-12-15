@@ -21,12 +21,16 @@ eas build --profile preview --platform android
 ```
 
 To test the release APK, install it over the previous build so the profile and
-likes survive (`adb install -r`). The 1.1.0 APK is signed with the same key as
-1.0.0, so Android shows **Update** rather than installing a second app:
+likes survive (`adb install -r`). The 1.1.1 APK is signed with the same key as
+1.1.0 and 1.0.0, so Android shows **Update** rather than installing a second app:
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk
+adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
 ```
+
+1.1.1 changed the background service, so also check the case the release fixes:
+open the app once, press Home, swipe it out of recents, and confirm the ongoing
+notification stays and a second phone can still discover and ring it.
 
 If you change notification channel settings and want to test them from scratch,
 clear the app's data instead of just updating — Android freezes a channel's sound
@@ -34,12 +38,14 @@ and audio attributes when the channel is first created.
 
 ## 1. Permission and channel
 
-1. Open **Settings → Ring in your pocket** and turn it on.
-2. Expect the Android notification permission dialog (Android 13+).
-3. Allow it. The toggle stays on and the note "Android shows an ongoing
-   'listening' notification once a nearby phone is in range" appears.
-4. Allow it again after denying: the app should stay off and say notifications
-   are blocked.
+Pocket mode is on by default, so create a profile and accept the notification
+permission dialog that follows. If you dismissed it, open **Settings → Ring in
+your pocket**, turn it off and on again to be asked again.
+
+1. Allow the permission. The toggle stays on and the note "Android keeps an
+   ongoing 'listening' notification while pocket mode is on" appears.
+2. Deny it, then try again: the app says notifications are blocked, and the
+   service still runs until you turn the toggle off (Android hides its notice).
 
 Uninstall any older build first: Android freezes a channel's sound and audio
 attributes when it is created, so a channel from a previous install keeps the
@@ -53,20 +59,18 @@ Check in **Android Settings → Apps → LoveAlarm → Notifications**:
 
 ## 2. Foreground service
 
-1. With pocket mode on and at least one other LoveAlarm phone in range, bring the
-   app to the foreground for a few seconds.
-2. Press Home, then lock the screen. A persistent**"LoveAlarm is listening"**
+1. With pocket mode on, bring the app to the foreground for a few seconds. No
+   other phone has to be nearby.
+2. Press Home, then lock the screen. A persistent **"LoveAlarm is listening"**
    notification must appear and remain.
 3. Pull down the shade and confirm the notification is ongoing (cannot be swiped
    away) and that tapping it opens LoveAlarm.
 4. In **Developer options → Running services** (or `adb shell dumpsys activity
-   services | findstr ConnectionService`), the `connectedDevice` service is
-   running with type `connectedDevice`.
+   services | findstr LoveAlarmForegroundService`), the `connectedDevice`
+   service is running with type `connectedDevice`.
 
-Important: the service can only start while the app is in the foreground on
-Android 12+. If no LoveAlarm phone is nearby at that moment, there is no peer to
-anchor to, so the service starts later — but only if scanning is still alive.
-Enable pocket mode with the other phone nearby for the first test.
+The service starts from the app's own `/modules/lovealarm-background` native
+module, not from a peer connection, so the first sync is not required.
 
 ## 3. Alarm while locked
 
@@ -99,7 +103,10 @@ Enable pocket mode with the other phone nearby for the first test.
 3. Turn pocket mode off, lock the phone, and confirm the ongoing notification
    disappears and scanning stops (Settings shows the foreground note again).
 4. Reboot the phone with pocket mode previously on. The service is not restored
-   after a reboot; opening the app with a peer nearby should restart it.
+   after a reboot; opening the app restarts it. A force stop works the same way.
+5. Open the app, then swipe it away from recents (do **not** force stop). On the
+   other phone, open Nearby: this phone must still be listed and the heart must
+   still ring it. This is the case the background service exists for.
 
 ## 6. Web
 

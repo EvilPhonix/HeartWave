@@ -5,34 +5,46 @@
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-green" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/version-1.1.0-ff5c8a" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.1.1-ff5c8a" alt="Version 1.1.1">
 </p>
 
 <p align="center">
   <img src="./docs/hero.png" alt="LoveAlarm home screen — an offline Bluetooth dating alarm" width="100%" />
 </p>
 
-> **Privacy notice for version 1.1.0:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. *Ring in your pocket* keeps the link alive in the background but does not change what is shared. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
+> **Privacy notice for version 1.1.1:** The interface masks one-sided likes, but the BLE protocol sends display names in discovery/identity messages and can send a full profile, including an optional photo, when a nearby peer requests it. This sharing is not gated on a mutual like. *Ring in your pocket* keeps the phone discoverable and ringable in the background but does not change what is shared. Do not treat names or photos as private from nearby BLE peers; see [Privacy](./PRIVACY.md).
 
 ## Download
 
 | Version | File | Size | SHA-256 | Download |
 |---|---|---|---|---|
-| 1.1.0 | `LoveAlarm-1.1.0-android.apk` | 94 MB | `B0DEDEC8…C5ADA3` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.1.1 | `LoveAlarm-1.1.1-android.apk` | 97 MB | `0490BB97…BAAE2A` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases/latest) |
+| 1.1.0 | `LoveAlarm-1.1.0-android.apk` | 94 MB | `B0DEDEC8…C5ADA3` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 | 1.0.0 | `LoveAlarm-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/EvilPhonix/lovealarm/releases) |
 
 ### Install on your phone
 
-Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.1.0-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
+Allow your file manager to install unknown apps, then open the downloaded APK, or run `adb install -r LoveAlarm-1.1.1-android.apk`. Android may show a Play Protect warning because this APK uses debug signing. Grant Bluetooth and Nearby devices permissions on first launch.
 
-1.1.0 uses the same application id (`com.lovealarm.nearby`) as 1.0.0. Android
-updates an existing installation only when signing certificates match; this
-build's certificate was not independently compared with 1.0.0. If Android
-rejects an update, uninstalling the old copy first will erase its local data.
+1.1.1 uses the same application id (`com.lovealarm.nearby`) and the same sideload signing key as 1.0.0 and 1.1.0, so it updates the installed app in place and keeps the local profile, likes and matches. Missed the 1.1.1 change? [It keeps the phone discoverable and ringable after the app is closed](#whats-new-in-111).
 
 ### Requirements
 
 Android 8.0 (API 26) or newer. Two phones are needed for real discovery; Demo mode works on one phone.
+
+### What's new in 1.1.1
+
+Closing LoveAlarm no longer makes the phone invisible. Before this release the
+background service only started *after* a link to another phone succeeded, so
+with nobody nearby Android killed the app and its Bluetooth advertisement within
+seconds — the other phone could not find it or ring it. 1.1.1 ships its own
+`connectedDevice` foreground service (`modules/lovealarm-background`) that starts
+with the radio and stops only when **Ring in your pocket** is turned off, so
+scanning, advertising and alarms survive the screen going off and the app being
+swiped away. Pocket mode is now **on by default**, with the opt-out still in
+Settings, and the notification permission is requested during onboarding.
+
+Full notes: [CHANGELOG](./CHANGELOG.md#111---2026-12-14).
 
 ---
 
@@ -76,15 +88,18 @@ profile or likes.
 
 ## Important limitations
 
-- **Ring in your pocket (Android, opt-in).** Settings → **Ring in your pocket**
-  keeps one BLE link open with a `connectedDevice` foreground service, so
-  scanning and the alarm survive a locked screen. A like then arrives as a local
-  notification that opens the Likes screen. Android shows an ongoing
-  "LoveAlarm is listening" notification while it runs, and the app must be in
-  the foreground when the service starts (the OS refuses a background start).
-- **Foreground by default.** With pocket mode off, scanning, advertising, and
-  alarms work only while LoveAlarm is open. Locking the phone or switching apps
-  stops BLE work.
+- **Ring in your pocket (Android, on by default).** Settings → **Ring in your
+  pocket** runs the app's own `connectedDevice` foreground service, which keeps
+  the process, the BLE advertisement, the GATT server and the scan alive with the
+  screen off **or after the app is closed or swiped away**. Android shows an
+  ongoing "LoveAlarm is listening" notification while it runs. A like that lands
+  while the app is not visible arrives as a local notification that opens the
+  Likes screen. The service starts while the app is visible (the OS refuses a
+  background start); turning the setting off stops it. A force stop, a reboot or
+  an OEM battery manager that ignores the service still ends background work.
+- **Foreground only without pocket mode.** With pocket mode off, scanning,
+  advertising, and alarms work only while LoveAlarm is open. Locking the phone or
+  closing the app stops BLE work.
 - **Best-effort alarm.** Android can mute the chime when the phone is on silent or
   in Do Not Disturb. The visual alarm always appears and haptics are attempted,
   so a silent phone may only show the alert.
@@ -142,20 +157,14 @@ Or build in the cloud with EAS:
 npx eas-cli@latest build --profile development --platform android
 ```
 
-The GitHub Actions preview APK workflow is manual. To use it, add `EXPO_TOKEN`
-as a repository Actions secret, then run **LoveAlarm Preview APK** from the
-Actions tab. Never commit the token.
-
 ### Install or update the APK
 
 Every APK produced from this repo uses the same application id
-(`com.lovealarm.nearby`). Android updates an existing installation only when the
-signing certificates match; debug signing keys can differ between build
-environments. If Android rejects an update, uninstalling the old copy first
-will erase its local profile and likes:
+(`com.lovealarm.nearby`) and the same sideload signing key, so a newer version
+replaces the installed app in place and keeps the profile and likes:
 
 ```powershell
-adb install -r C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk
+adb install -r C:\LoveAlarmBuild\verified-release-1.1.1\LoveAlarm-1.1.1-android.apk
 ```
 
 Opening the APK in a file manager offers **Update** as well. Android only shows
@@ -210,10 +219,10 @@ directed likes — so a one-sided like reveals no name or photo on the receiver'
 Likes screen.
 
 That masking is a UI rule, not anonymity on the wire. The identity read returns
-the display name, and the sync loop requests the profile (name + photo) when a
-peer's profile is missing or outdated. Nearby phones can therefore receive your
-profile before any like happens. What the app withholds is the mapping between a
-masked like and a person in the Likes screen.
+the display name, and the sync loop requests the profile (name + photo) from
+every peer it meets, so nearby phones already hold your profile before any like
+happens. What the app withholds is the mapping between a masked like and a
+person in the Likes screen.
 
 ### BLE layout
 
@@ -264,19 +273,19 @@ loops it, pulses haptics up to nine times, and always shows a visual alert so a
 silent phone still communicates the event. The chime follows media volume; the
 visual and haptic alert still fire when sound cannot play.
 
-When **Settings → Ring in your pocket** is on (Android only), a like that lands
-while the app is not visible is also posted as a local notification on the
+When **Settings → Ring in your pocket** is on (Android, the default), a like that
+lands while the app is not visible is also posted as a local notification on the
 `love-alarm` channel, and tapping it opens the Likes screen. Android 8+ takes a
 notification's sound from its channel, so the app also creates a silent channel
 and uses it when the app's Sound setting is off.
 
-Pocket mode works by holding one BLE connection open with
-`keepAliveInBackground`, which makes Android run a `connectedDevice` foreground
-service; without it the OS freezes the scan when the screen goes off. Two
-consequences are worth knowing: the service can only start while the app is in
-the foreground (an Android 12+ rule), and it needs a nearby LoveAlarm phone to
-connect to, so enable pocket mode while another phone is in range. The service
-stops when pocket mode is turned off or the app's data is erased. See
+Pocket mode runs the app's own `connectedDevice` foreground service from the
+first moment the radio work is up. It does not depend on connecting to another
+phone, so this phone stays discoverable even when no peer has been seen yet:
+closing the app or swiping it from recents leaves the advertisement, GATT server
+and scan running. Two consequences are worth knowing: Android only lets the
+service start while the app is visible, and a force stop, a reboot or an OEM
+battery manager that ignores foreground services still ends background work. See
 [DEVICE_TESTING.md](./DEVICE_TESTING.md) for the two-phone checklist.
 
 ## Visual design
@@ -299,7 +308,8 @@ src/
     onboarding.tsx     Profile creation
     manage-likes.tsx   Likes and matches modal
   alarm/               Global ring/vibrate overlay and notification channels
-  ble/                 GATT server, scanner, sync loop, pocket anchor, lifecycle hook
+  background/          Native keep-alive foreground service bridge (Android)
+  ble/                 GATT server, scanner, sync loop, lifecycle hook
   core/                Types, wire protocol, likes policy, demo data, UTF-8
   hooks/               Clock, hydration
   lib/                 Photo picking and compression
@@ -332,8 +342,8 @@ history, then returns to onboarding.
 - **"Needs attention" on Nearby** — Bluetooth is off or permission was denied.
   Turn Bluetooth on and use the retry button or Settings → Retry Bluetooth setup.
 - **No peers appear** — confirm both phones run a development build (not Expo
-  Go), have Bluetooth on, have granted permissions, and keep the app in the
-  foreground (or turn on Settings → Ring in your pocket on Android).
+  Go), have Bluetooth on, have granted permissions, and keep pocket mode on
+  (Settings → Ring in your pocket) so both phones keep advertising when closed.
 - **First sync is slow** — advertising/scanning intervals and connection retries
   are conservative; wait up to ~30 seconds and keep both phones close.
 - **Photo missing** — profiles larger than the profile budget fall back to
@@ -343,8 +353,9 @@ history, then returns to onboarding.
 - **Pocket mode stops after a while** — Android's Doze and several OEM battery
   managers freeze background apps even with a foreground service. Set the app's
   battery usage to Unrestricted (Xiaomi, Huawei, Oppo, Samsung), and remember the
-  service can only start while the app is in the foreground with a nearby phone
-  in range. See [DEVICE_TESTING.md](./DEVICE_TESTING.md).
+  service can only start while the app is in the foreground. A force stop,
+  reboot, or "put app to sleep" removes it until LoveAlarm is opened again. See
+  [DEVICE_TESTING.md](./DEVICE_TESTING.md).
 - **Notification has no chime** — check Android Settings → Apps → LoveAlarm →
   Notifications → **Nearby alarms**: the channel's sound must not be set to
   "None", and the app's own Settings → Sound must be on.
@@ -393,5 +404,5 @@ Bluetooth LE peers are not cryptographically authenticated, and the current
 protocol can share identity/profile details before a mutual like.
 
 <p align="center">
-  <a href="./docs/poster.png"><img src="./docs/poster.png" alt="LoveAlarm poster" width="45%" /></a>
+  <a href="./docs/poster.png"><img src="./docs/poster.png" alt="LoveAlarm comic poster: two people one street apart, Bluetooth LE finds the nearby phone, mutual match, rings when someone who likes you is close" width="45%" /></a>
 </p>

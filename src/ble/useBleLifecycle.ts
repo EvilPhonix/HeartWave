@@ -6,9 +6,9 @@ import { useStoreHydrated } from '@/hooks/useStoreHydrated';
 import { useAppStore } from '@/store/appStore';
 
 /**
- * Without pocket mode the radio work only runs while LoveAlarm is open in the
- * foreground. With it on (Android), an anchored connection keeps a foreground
- * service alive so the scan and the alarm survive a locked screen.
+ * Without pocket mode the radio work only runs while LoveAlarm is visible. With
+ * it on (Android), a foreground service owned by the app keeps the process, the
+ * advertisement, the GATT server and the scan alive even after the app is closed.
  */
 export function useBleLifecycle(): void {
   const hydrated = useStoreHydrated();

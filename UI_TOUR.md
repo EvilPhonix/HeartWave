@@ -116,7 +116,7 @@ Configuration and privacy.
   - Icon (bluetooth / flask for demo) + status label + state dot (color: success/warning/danger/neutral)
   - Text: "Sharing and listening" / "Simulating nearby hearts" / "Nearby discovery is not active"
   - Runtime stats: Scanner / Your card / In range
-  - "Foreground note": "Locking the phone or leaving the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to keep listening." When pocket mode is on, the note instead confirms that scanning continues and likes arrive as notifications.
+  - "Foreground note": "Locking the phone or closing the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to stay discoverable." When pocket mode is on (the default), the note confirms that other phones can still find and ring this one with the screen off or the app closed.
 - **Alerts section**:
   - "Alarm sound" + "Vibration" setting rows (switches)
   - "Preview" button that plays a test ring (`simulateRing`)
@@ -128,7 +128,7 @@ Configuration and privacy.
   - "Proximity, not location" (Bluetooth signal, no GPS)
   - "Start fresh" button → erases profile, likes, matches, nearby history
   - ConfirmDialog: "Erase this phone?"
-- **About section**: "LoveAlarm · Fully offline nearby likes · build 1.1.0"
+- **About section**: "LoveAlarm · Fully offline nearby likes · build 1.1.1"
 
 ### 7. Index/Loading Screen (`src/app/index.tsx`)
 
