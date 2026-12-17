@@ -1,19 +1,19 @@
 {
   "expo": {
-    "name": "LoveAlarm",
-    "slug": "lovealarm",
-    "scheme": "lovealarm",
-    "version": "1.1.2",
+    "name": "HeartWave",
+    "slug": "heartwave",
+    "scheme": "heartwave",
+    "version": "1.0.0",
     "platforms": ["android", "web"],
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "android": {
-      "package": "com.lovealarm.nearby",
-      "versionCode": 4,
+      "package": "com.heartwave.app",
+      "versionCode": 5,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#00D2E3",
+        "backgroundColor": "#FFF6F2",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,7 +29,7 @@
       [
         "expo-ble-kit",
         {
-          "bluetoothAlwaysPermission": "LoveAlarm uses Bluetooth to find people near you and ring when someone who likes you is close.",
+          "bluetoothAlwaysPermission": "HeartWave uses Bluetooth to find people near you and ring when someone who likes you is close.",
           "android": {
             "advertise": true,
             "requireBleHardware": true,
@@ -40,7 +40,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "LoveAlarm uses a photo you choose for your nearby profile.",
+          "photosPermission": "HeartWave uses a photo you choose for your nearby profile.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -56,8 +56,8 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#FF5C8A",
-          "sounds": ["./assets/sounds/love_alarm.mp3"],
+          "color": "#C2255C",
+          "sounds": ["./assets/sounds/heartwave_alarm.mp3"],
           "enableRemoteNotifications": false
         }
       ],
@@ -65,12 +65,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#00B9C8",
+          "backgroundColor": "#FFF6F2",
           "image": "./assets/splash-icon.png",
           "imageWidth": 180
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withAndroidReleaseSigning"
     ],
     "experiments": {
       "typedRoutes": true

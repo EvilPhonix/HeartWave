@@ -8,6 +8,7 @@ import {
   getLiveIncomingCount,
   getNearbyPeerViews,
   getOutgoingLikeViews,
+  getUnseenIncomingCount,
 } from '@/store/selectors';
 
 const NOW = 1_000_000;
@@ -56,10 +57,24 @@ function outgoing(): OutgoingLike {
 function state(overrides: Partial<AppState> = {}): AppState {
   return {
     profile,
+    tokenSecret: null,
+    blocked: {},
     likes: {},
     received: {},
     peers: {},
-    settings: { sound: true, vibration: true, demoMode: false },
+    settings: {
+      sound: true,
+      vibration: true,
+      demoMode: false,
+      backgroundAlerts: false,
+      mode: 'crush',
+      discoveryPaused: false,
+      quietHoursEnabled: true,
+      quietStart: 23 * 60,
+      quietEnd: 7 * 60,
+    },
+    consent: { privacyAcceptedAt: null, ageConfirmedAt: null },
+    admirersSeenAt: 0,
     ble: { phase: 'active', scanning: true, advertising: true, nearbySeen: 1, error: null },
     activeAlarm: null,
     ringSignal: 0,
@@ -114,7 +129,17 @@ describe('incoming like privacy', () => {
     const demo = received({ userId: 'demo-mina', lastSeenAt: 0 });
     const view = getIncomingLikeViews(
       state({
-        settings: { sound: true, vibration: true, demoMode: true, backgroundAlerts: false },
+        settings: {
+          sound: true,
+          vibration: true,
+          demoMode: true,
+          backgroundAlerts: false,
+          mode: 'crush',
+          discoveryPaused: false,
+          quietHoursEnabled: true,
+          quietStart: 23 * 60,
+          quietEnd: 7 * 60,
+        },
         received: { 'demo-mina': demo },
       }),
       NOW
@@ -169,5 +194,67 @@ describe('outgoing likes', () => {
       NOW
     );
     expect(views[0]).toMatchObject({ mutual: true, nearby: true });
+  });
+});
+
+describe('blocked people', () => {
+  it('are hidden from every selector and count even if stale records remain', () => {
+    const blocked = {
+      'peer-1': { userId: 'peer-1', alias: 'Heart ABCD', blockedAt: 1 },
+    };
+    const snapshot = state({
+      blocked,
+      peers: {
+        'peer-1': peer(),
+        'peer-2': peer({ userId: 'peer-2', alias: 'Heart WXYZ' }),
+      },
+      received: {
+        'peer-1': received(),
+        'peer-2': received({ userId: 'peer-2', alias: 'Heart WXYZ' }),
+      },
+      likes: {
+        'peer-1': outgoing(),
+        'peer-2': { ...outgoing(), userId: 'peer-2' },
+      },
+      admirersSeenAt: NOW - 10_000,
+    });
+
+    expect(getNearbyPeerViews(snapshot, NOW).map((view) => view.userId)).toEqual(['peer-2']);
+    expect(getIncomingLikeViews(snapshot, NOW).map((view) => view.userId)).toEqual([
+      'peer-2',
+    ]);
+    expect(getAllIncomingLikeViews(snapshot, NOW).map((view) => view.userId)).toEqual([
+      'peer-2',
+    ]);
+    expect(getOutgoingLikeViews(snapshot, NOW).map((view) => view.like.userId)).toEqual([
+      'peer-2',
+    ]);
+    expect(getLiveIncomingCount(snapshot, NOW)).toBe(1);
+    expect(getUnseenIncomingCount(snapshot)).toBe(1);
+  });
+});
+
+describe('unseen likes', () => {
+  it('counts likes that arrived after the Admirers tab was last opened', () => {
+    const fresh = received({ userId: 'fresh', firstSeenAt: NOW, lastSeenAt: NOW });
+    const old = received({ userId: 'old', firstSeenAt: NOW - 50_000, lastSeenAt: NOW });
+    const gone = received({ userId: 'gone', active: false, firstSeenAt: NOW, lastSeenAt: NOW });
+
+    expect(
+      getUnseenIncomingCount(
+        state({
+          received: { fresh, old, gone },
+          admirersSeenAt: NOW - 10_000,
+        })
+      )
+    ).toBe(1);
+    expect(
+      getUnseenIncomingCount(
+        state({
+          received: { fresh, old, gone },
+          admirersSeenAt: NOW,
+        })
+      )
+    ).toBe(0);
   });
 });

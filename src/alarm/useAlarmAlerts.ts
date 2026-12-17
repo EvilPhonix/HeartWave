@@ -1,6 +1,5 @@
 import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
@@ -12,6 +11,7 @@ import {
   prepareAlarmNotifications,
 } from '@/alarm/notifications';
 import { ringBackgroundAlert } from '@/background/backgroundService';
+import { isQuietHours } from '@/core/likes';
 import { useStoreHydrated } from '@/hooks/useStoreHydrated';
 import { useAppStore } from '@/store/appStore';
 
@@ -22,7 +22,7 @@ function targetFrom(response: Notifications.NotificationResponse | null): Href |
 
 /**
  * Owns the alert side of a like: one chime and one vibration per like, plus a
- * notification when LoveAlarm is not in front.
+ * notification when HeartWave is not in front.
  *
  * The chime comes from the native module on Android so it rings while the app is
  * closed or the phone is in a pocket. It is a single play, not a loop; the store's
@@ -33,7 +33,9 @@ function targetFrom(response: Notifications.NotificationResponse | null): Href |
 export function useAlarmAlerts(): void {
   const router = useRouter();
   const hydrated = useStoreHydrated();
-  const player = useAudioPlayer(require('../../assets/sounds/love_alarm.mp3'));
+  // Official release soft 3-second chime master, encoded by
+  // scripts/build-alarm.py; also played natively on Android.
+  const player = useAudioPlayer(require('../../assets/sounds/heartwave_alarm.mp3'));
 
   // Pocket mode is on by default, but the alarm notification (and the ongoing
   // "listening" notice) needs Android 13's notification permission. New people
@@ -76,7 +78,7 @@ export function useAlarmAlerts(): void {
       if (!target) {
         return;
       }
-      // The notification is a pointer to the Likes screen; clear the matching
+      // The notification is a pointer to the Admirers tab; clear the matching
       // alarm so opening the app does not leave a stale "latest like" behind.
       useAppStore.getState().dismissAlarm();
       router.navigate(target);
@@ -121,39 +123,37 @@ export function useAlarmAlerts(): void {
       lastSignal = state.ringSignal;
 
       const { activeAlarm, settings } = state;
-      const wantsAlert = settings.sound || settings.vibration;
+      const quiet = isQuietHours(Date.now(), settings);
+      const soundEnabled = settings.sound && !quiet;
+      const vibrationEnabled = settings.vibration && !quiet;
+      const wantsAlert = soundEnabled || vibrationEnabled;
       const appActive = AppState.currentState === 'active';
 
       // Native first: it rings from the process the foreground service keeps
       // alive, so a locked phone or a closed task still chimes and buzzes.
+      // In front of the app it plays the chime and the short buzz; the Nearby
+      // screen shows the matching heart burst without a pop-up page.
       const rangNatively = wantsAlert
-        ? ringBackgroundAlert(settings.sound, settings.vibration)
+        ? ringBackgroundAlert(soundEnabled, vibrationEnabled)
         : false;
 
-      if (!rangNatively && wantsAlert && appActive) {
-        if (settings.sound) {
-          void setAudioModeAsync({
-            playsInSilentMode: false,
-            interruptionMode: 'duckOthers',
-            shouldPlayInBackground: false,
-            allowsRecording: false,
-          })
-            .then(() => player.seekTo(0))
-            .then(() => player.play())
-            .catch(() => undefined);
-        }
-        if (settings.vibration && Platform.OS !== 'web') {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-            () => undefined
-          );
-        }
+      if (!rangNatively && appActive && soundEnabled) {
+        void setAudioModeAsync({
+          playsInSilentMode: false,
+          interruptionMode: 'duckOthers',
+          shouldPlayInBackground: false,
+          allowsRecording: false,
+        })
+          .then(() => player.seekTo(0))
+          .then(() => player.play())
+          .catch(() => undefined);
       }
 
       if (!appActive && activeAlarm) {
         void postAlarmNotification(activeAlarm, {
           // Without the native module the notification has to own the alert.
-          sound: !rangNatively && settings.sound,
-          vibration: !rangNatively && settings.vibration,
+          sound: !rangNatively && soundEnabled,
+          vibration: !rangNatively && vibrationEnabled,
         });
       }
     });

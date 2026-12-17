@@ -28,6 +28,7 @@ function likeIsLive(
 export function getNearbyPeerViews(state: AppState, now: number): PeerView[] {
   return Object.values(state.peers)
     .filter((peer) => peer.userId !== state.profile?.userId)
+    .filter((peer) => !state.blocked[peer.userId])
     .filter((peer) => peerIsLive(state, peer, now))
     .map((peer) => {
       const likedByMe = Boolean(state.likes[peer.userId]);
@@ -52,7 +53,8 @@ export function getNearbyPeerViews(state: AppState, now: number): PeerView[] {
 
 export function getIncomingLikeViews(state: AppState, now: number): IncomingLikeView[] {
   return Object.values(state.received)
-    .filter((like) => like.active && likeIsLive(state, like, now))
+    .filter((like) => like.active && !state.blocked[like.userId])
+    .filter((like) => likeIsLive(state, like, now))
     .map((like) => {
       const mutual = isMutual(like.userId, state.likes, state.received);
       const peer = state.peers[like.userId];
@@ -62,6 +64,7 @@ export function getIncomingLikeViews(state: AppState, now: number): IncomingLike
         displayName: mutual ? peer?.displayName ?? null : null,
         photoBase64: mutual ? peer?.photoBase64 ?? null : null,
         photoMime: mutual ? peer?.photoMime ?? null : null,
+        firstSeenAt: like.firstSeenAt,
         lastSeenAt: like.lastSeenAt,
         mutual,
         likedByMe: Boolean(state.likes[like.userId]),
@@ -78,7 +81,7 @@ export function getIncomingLikeViews(state: AppState, now: number): IncomingLike
 
 export function getAllIncomingLikeViews(state: AppState, now: number): IncomingLikeView[] {
   return Object.values(state.received)
-    .filter((like) => like.active)
+    .filter((like) => like.active && !state.blocked[like.userId])
     .map((like) => {
       const mutual = isMutual(like.userId, state.likes, state.received);
       const peer = state.peers[like.userId];
@@ -88,6 +91,7 @@ export function getAllIncomingLikeViews(state: AppState, now: number): IncomingL
         displayName: mutual ? peer?.displayName ?? null : null,
         photoBase64: mutual ? peer?.photoBase64 ?? null : null,
         photoMime: mutual ? peer?.photoMime ?? null : null,
+        firstSeenAt: like.firstSeenAt,
         lastSeenAt: like.lastSeenAt,
         mutual,
         likedByMe: Boolean(state.likes[like.userId]),
@@ -111,6 +115,7 @@ export interface OutgoingLikeView {
 
 export function getOutgoingLikeViews(state: AppState, now: number): OutgoingLikeView[] {
   return Object.values(state.likes)
+    .filter((like) => !state.blocked[like.userId])
     .map((like) => {
       const peer = state.peers[like.userId];
       return {
@@ -125,6 +130,21 @@ export function getOutgoingLikeViews(state: AppState, now: number): OutgoingLike
 
 export function getLiveIncomingCount(state: AppState, now: number): number {
   return Object.values(state.received).filter(
-    (like) => like.active && likeIsLive(state, like, now)
+    (like) => like.active && !state.blocked[like.userId] && likeIsLive(state, like, now)
+  ).length;
+}
+
+/**
+ * Counts active likes that arrived after the Admirers tab was last opened,
+ * regardless of whether the admirer is still nearby.
+ */
+export function getUnseenIncomingCount(
+  state: Pick<AppState, 'received' | 'admirersSeenAt' | 'blocked'>
+): number {
+  return Object.values(state.received).filter(
+    (like) =>
+      like.active &&
+      !state.blocked[like.userId] &&
+      like.firstSeenAt > state.admirersSeenAt
   ).length;
 }

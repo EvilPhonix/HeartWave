@@ -18,7 +18,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { initialsFor } from '@/core/ids';
-import { colors, fonts, gradients, radius, shadow } from '@/ui/theme';
+import {
+  colors,
+  fonts,
+  glow,
+  gradients,
+  minTapTarget,
+  radius,
+  spacing,
+  typography,
+} from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -32,18 +41,39 @@ export function photoDataUri(
   return `data:${photoMime ?? 'image/jpeg'};base64,${photoBase64}`;
 }
 
+/**
+ * Ambient background: a soft blush-paper wash with two oversized heart
+ * watermarks tucked into the corners. Decorative only — no glow pools.
+ */
 export function Background({ children }: PropsWithChildren) {
   return (
     <View style={styles.backgroundRoot}>
       <LinearGradient
-        colors={gradients.hero}
-        locations={[0, 0.42, 0.72, 1]}
-        start={{ x: 0.12, y: 0 }}
-        end={{ x: 0.88, y: 1 }}
+        colors={gradients.screen}
+        locations={[0, 0.55, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View pointerEvents="none" style={styles.glowTop} />
-      <View pointerEvents="none" style={styles.glowBottom} />
+      <View
+        pointerEvents="none"
+        style={styles.watermarkLayer}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Ionicons
+          name="heart-outline"
+          size={252}
+          color={colors.primary}
+          style={styles.watermarkTop}
+        />
+        <Ionicons
+          name="heart"
+          size={168}
+          color={colors.primary}
+          style={styles.watermarkBottom}
+        />
+      </View>
       {children}
     </View>
   );
@@ -54,7 +84,7 @@ interface ScreenProps extends PropsWithChildren {
   contentStyle?: StyleProp<ViewStyle>;
   bottomPadding?: number;
   edges?: ('top' | 'bottom' | 'left' | 'right')[];
-  /** Show the small LoveAlarm wordmark above the page content. */
+  /** Show the small HeartWave wordmark above the page content. */
   brand?: boolean;
 }
 
@@ -71,7 +101,12 @@ export function Screen({
       <SafeAreaView style={styles.safeArea} edges={edges}>
         {brand ? (
           <View style={styles.brandRow}>
-            <Text style={styles.brandWordmark}>LoveAlarm</Text>
+            <View style={styles.brandLockup}>
+              <Ionicons name="heart" size={12} color={colors.primary} />
+              <Text style={styles.brandWordmark} accessibilityRole="header">
+                HeartWave
+              </Text>
+            </View>
           </View>
         ) : null}
         {scroll ? (
@@ -95,10 +130,7 @@ export function Screen({
   );
 }
 
-/**
- * The off-white sheet that holds page content below the gradient hero header.
- * Negative horizontal margins let it bleed to the screen edges inside Screen.
- */
+/** A rounded surface panel that holds page content below the page header. */
 export function Sheet({
   children,
   style,
@@ -138,7 +170,7 @@ export function Avatar({
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: ring ? colors.rose : colors.border,
+          borderColor: ring ? colors.primary : colors.border,
           borderWidth: ring ? 2 : 1,
         },
         style,
@@ -155,14 +187,19 @@ export function Avatar({
         />
       ) : (
         <LinearGradient
-          colors={masked ? ['#F7E3E8', '#EAD3DA'] : ['#FF8BA8', '#D92E63']}
+          colors={masked ? [colors.surfaceRaised, colors.surfaceSoft] : gradients.coral}
           style={[
             styles.avatarFallback,
             { width: size - 4, height: size - 4, borderRadius: (size - 4) / 2 },
           ]}
         >
           {masked ? (
-            <Ionicons name="lock-closed" size={size * 0.31} color={colors.roseDeep} />
+            <Ionicons
+              name="lock-closed"
+              size={size * 0.31}
+              color={colors.textMuted}
+              accessibilityLabel="Hidden until you match"
+            />
           ) : (
             <Text style={[styles.avatarInitial, { fontSize: size * 0.3 }]}>{initial}</Text>
           )}
@@ -203,11 +240,13 @@ export function Button({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={handlePress}
         style={({ pressed }) => [
           styles.buttonOuter,
-          shadow.rose,
+          styles.primaryButton,
+          glow.coral,
           compact && styles.buttonCompact,
           disabled && styles.disabled,
           pressed && !disabled && styles.pressed,
@@ -215,24 +254,41 @@ export function Button({
         ]}
       >
         <LinearGradient
-          colors={gradients.rose}
+          colors={gradients.coral}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[styles.buttonGradient, compact && styles.buttonGradientCompact]}
+          pointerEvents="none"
+          style={styles.primaryFill}
+        />
+        {icon ? (
+          <Ionicons name={icon} size={compact ? 18 : 20} color={colors.onAccent} />
+        ) : null}
+        <Text
+          style={[
+            styles.buttonLabel,
+            styles.primaryLabel,
+            compact && styles.buttonLabelCompact,
+            labelStyle,
+          ]}
         >
-          {icon ? <Ionicons name={icon} size={compact ? 16 : 18} color={colors.white} /> : null}
-          <Text style={[styles.buttonLabel, compact && styles.buttonLabelCompact, labelStyle]}>
-            {label}
-          </Text>
-        </LinearGradient>
+          {label}
+        </Text>
       </Pressable>
     );
   }
+
+  const iconColor =
+    variant === 'danger'
+      ? colors.danger
+      : variant === 'soft'
+        ? colors.primaryBright
+        : colors.text;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={handlePress}
       style={({ pressed }) => [
@@ -248,17 +304,12 @@ export function Button({
         style,
       ]}
     >
-      {icon ? (
-        <Ionicons
-          name={icon}
-          size={compact ? 16 : 18}
-          color={variant === 'danger' ? colors.danger : colors.text}
-        />
-      ) : null}
+      {icon ? <Ionicons name={icon} size={compact ? 18 : 20} color={iconColor} /> : null}
       <Text
         style={[
           styles.buttonLabel,
           styles.secondaryLabel,
+          variant === 'soft' && styles.softLabel,
           variant === 'danger' && styles.dangerLabel,
           compact && styles.buttonLabelCompact,
           labelStyle,
@@ -274,7 +325,7 @@ export function IconButton({
   icon,
   onPress,
   label,
-  size = 42,
+  size = minTapTarget,
   tone = 'default',
 }: {
   icon: IconName;
@@ -287,6 +338,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      hitSlop={size < minTapTarget ? (minTapTarget - size) / 2 : undefined}
       onPress={() => {
         void Haptics.selectionAsync().catch(() => undefined);
         onPress();
@@ -294,25 +346,30 @@ export function IconButton({
       style={({ pressed }) => [
         styles.iconButton,
         {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
+          width: Math.max(size, minTapTarget),
+          height: Math.max(size, minTapTarget),
+          borderRadius: Math.max(size, minTapTarget) / 2,
           backgroundColor:
             tone === 'rose'
-              ? 'rgba(255, 92, 138, 0.1)'
+              ? colors.primary
               : tone === 'danger'
-                ? 'rgba(211, 69, 92, 0.08)'
-                : colors.surface,
-          borderColor: tone === 'rose' ? colors.borderStrong : colors.border,
+                ? colors.dangerSoft
+                : colors.surfaceRaised,
+          borderColor: tone === 'rose' ? colors.primaryBright : colors.border,
+          ...(tone === 'rose' ? glow.coral : {}),
         },
         pressed && styles.pressed,
       ]}
     >
       <Ionicons
         name={icon}
-        size={size * 0.46}
+        size={Math.max(size, minTapTarget) * 0.42}
         color={
-          tone === 'danger' ? colors.danger : tone === 'rose' ? colors.rose : colors.textMuted
+          tone === 'danger'
+            ? colors.danger
+            : tone === 'rose'
+              ? colors.onAccent
+              : colors.textMuted
         }
       />
     </Pressable>
@@ -322,9 +379,14 @@ export function IconButton({
 export function StatusPill({
   label,
   tone = 'neutral',
+  onPress,
+  hint,
 }: {
   label: string;
   tone?: 'neutral' | 'active' | 'warning' | 'danger';
+  /** When set, the pill becomes a button (e.g. to open nearby hearts). */
+  onPress?: () => void;
+  hint?: string;
 }) {
   const toneStyle =
     tone === 'active'
@@ -351,10 +413,31 @@ export function StatusPill({
           ? styles.pillLabelDanger
           : styles.pillLabelNeutral;
 
-  return (
-    <View style={[styles.pill, toneStyle]}>
+  // The label always spells the state out; the dot is decoration only.
+  const content = (
+    <>
       <View style={[styles.dot, dotStyle]} />
       <Text style={[styles.pillLabel, labelStyle]}>{label}</Text>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Status: ${label}`}
+        accessibilityHint={hint}
+        onPress={onPress}
+        style={({ pressed }) => [styles.pill, toneStyle, styles.pillPressable, pressed && styles.pressed]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.pill, toneStyle]} accessibilityLabel={`Status: ${label}`}>
+      {content}
     </View>
   );
 }
@@ -362,7 +445,12 @@ export function StatusPill({
 export function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <View style={styles.sectionRow}>
-      <Text style={styles.sectionLabel}>{children}</Text>
+      <View style={styles.sectionTitleRow}>
+        <Ionicons name="heart" size={11} color={colors.primary} />
+        <Text style={styles.sectionLabel} accessibilityRole="header">
+          {children}
+        </Text>
+      </View>
       {action}
     </View>
   );
@@ -405,7 +493,7 @@ export function SettingRow({
   return (
     <View style={styles.settingRow}>
       <View style={styles.settingIcon}>
-        <Ionicons name={icon} size={19} color={colors.rose} />
+        <Ionicons name={icon} size={20} color={colors.primaryBright} />
       </View>
       <View style={styles.settingText}>
         <Text style={styles.settingTitle}>{title}</Text>
@@ -415,9 +503,12 @@ export function SettingRow({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ false: '#DDE5E7', true: 'rgba(255, 92, 138, 0.5)' }}
-        thumbColor={value ? colors.rose : '#FFFFFF'}
-        ios_backgroundColor="#DDE5E7"
+        accessibilityLabel={title}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: value, disabled }}
+        trackColor={{ false: colors.surfaceRaised, true: colors.primary }}
+        thumbColor={value ? colors.onAccent : colors.surface}
+        ios_backgroundColor={colors.surfaceRaised}
       />
     </View>
   );
@@ -441,7 +532,7 @@ export function EmptyState({
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIcon}>
-        <Ionicons name={icon} size={28} color={colors.rose} />
+        <Ionicons name={icon} size={28} color={colors.primaryBright} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyMessage}>{message}</Text>
@@ -455,25 +546,28 @@ const styles = StyleSheet.create({
   backgroundRoot: {
     flex: 1,
     overflow: 'hidden',
-    backgroundColor: gradients.hero[0],
+    backgroundColor: colors.background,
   },
-  glowTop: {
+  watermarkLayer: {
     position: 'absolute',
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    top: -230,
-    right: -170,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
-  glowBottom: {
+  watermarkTop: {
     position: 'absolute',
-    width: 380,
-    height: 380,
-    borderRadius: 190,
-    bottom: -210,
-    left: -170,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    top: -64,
+    right: -82,
+    opacity: 0.07,
+    transform: [{ rotate: '14deg' }],
+  },
+  watermarkBottom: {
+    position: 'absolute',
+    bottom: 18,
+    left: -58,
+    opacity: 0.05,
+    transform: [{ rotate: '-18deg' }],
   },
   safeArea: { flex: 1 },
   scroll: { flex: 1 },
@@ -482,17 +576,19 @@ const styles = StyleSheet.create({
     maxWidth: 564,
     alignSelf: 'center',
     paddingHorizontal: 22,
-    paddingTop: 5,
-    paddingBottom: 1,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  brandLockup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   brandWordmark: {
-    color: colors.white,
+    color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 17,
-    letterSpacing: 0.25,
-    textShadowColor: 'rgba(8, 62, 72, 0.22)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+    fontSize: 21,
+    letterSpacing: -0.2,
   },
   screenContent: {
     width: '100%',
@@ -508,14 +604,14 @@ const styles = StyleSheet.create({
     marginHorizontal: -22,
     marginTop: 20,
     paddingHorizontal: 22,
-    paddingTop: 24,
+    paddingTop: 26,
     paddingBottom: 22,
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
-    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    backgroundColor: colors.surfaceSoft,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderColor: colors.border,
     overflow: 'hidden',
   },
   avatarWrap: {
@@ -532,7 +628,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: {
-    color: colors.white,
+    color: colors.onAccent,
     fontFamily: fonts.bodyBold,
     letterSpacing: 0.5,
   },
@@ -542,45 +638,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    overflow: 'hidden',
+    gap: 9,
+    paddingHorizontal: 24,
+  },
+  primaryButton: {
+    backgroundColor: colors.primary,
+  },
+  primaryFill: {
+    borderRadius: radius.pill,
   },
   buttonCompact: {
-    minHeight: 42,
-    paddingHorizontal: 16,
-  },
-  buttonGradient: {
-    minHeight: 54,
-    width: '100%',
-    paddingHorizontal: 24,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 9,
-  },
-  buttonGradientCompact: {
-    minHeight: 42,
-    paddingHorizontal: 16,
+    minHeight: minTapTarget,
+    paddingHorizontal: 18,
   },
   buttonLabel: {
-    color: colors.white,
     fontFamily: fonts.bodyBold,
-    fontSize: 16,
-    letterSpacing: 0.15,
+    fontSize: typography.body.fontSize,
+    letterSpacing: 0.1,
+  },
+  primaryLabel: {
+    color: colors.onAccent,
   },
   buttonLabelCompact: {
     fontSize: 14,
   },
   secondaryButton: {
-    paddingHorizontal: 20,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
     borderColor: colors.border,
-    gap: 8,
   },
   softButton: {
-    backgroundColor: 'rgba(255, 92, 138, 0.09)',
-    borderColor: 'rgba(255, 92, 138, 0.2)',
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderStrong,
   },
   outlineButton: {
     backgroundColor: 'transparent',
@@ -591,17 +680,20 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   dangerButton: {
-    backgroundColor: 'rgba(211, 69, 92, 0.07)',
-    borderColor: 'rgba(211, 69, 92, 0.2)',
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.dangerBorder,
   },
   secondaryLabel: {
     color: colors.text,
+  },
+  softLabel: {
+    color: colors.primaryBright,
   },
   dangerLabel: {
     color: colors.danger,
   },
   disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -618,76 +710,87 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pillNeutral: {
-    backgroundColor: 'rgba(18, 46, 55, 0.045)',
+    backgroundColor: colors.surfaceRaised,
     borderColor: colors.border,
   },
   pillActive: {
-    backgroundColor: 'rgba(47, 157, 108, 0.09)',
-    borderColor: 'rgba(47, 157, 108, 0.2)',
+    backgroundColor: colors.successSoft,
+    borderColor: colors.successBorder,
   },
   pillWarning: {
-    backgroundColor: 'rgba(185, 132, 40, 0.09)',
-    borderColor: 'rgba(185, 132, 40, 0.2)',
+    backgroundColor: colors.warningSoft,
+    borderColor: colors.warningBorder,
   },
   pillDanger: {
-    backgroundColor: 'rgba(211, 69, 92, 0.08)',
-    borderColor: 'rgba(211, 69, 92, 0.2)',
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.dangerBorder,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  dotNeutral: { backgroundColor: colors.textDim },
+  dotNeutral: { backgroundColor: colors.textMuted },
   dotActive: { backgroundColor: colors.success },
   dotWarning: { backgroundColor: colors.warning },
   dotDanger: { backgroundColor: colors.danger },
   pillLabel: {
     fontFamily: fonts.bodySemi,
-    fontSize: 11,
-    letterSpacing: 0.35,
-    textTransform: 'uppercase',
+    fontSize: typography.caption.fontSize,
+    letterSpacing: 0.3,
   },
   pillLabelNeutral: { color: colors.textMuted },
   pillLabelActive: { color: colors.success },
   pillLabelWarning: { color: colors.warning },
   pillLabelDanger: { color: colors.danger },
+  pillPressable: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+    marginTop: spacing.xs,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexShrink: 1,
   },
   sectionLabel: {
     color: colors.text,
     fontFamily: fonts.displaySemi,
-    fontSize: 18,
-    lineHeight: 23,
-    letterSpacing: -0.25,
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.2,
   },
   card: {
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 18,
     overflow: 'hidden',
-    ...shadow.card,
+    ...glow.card,
   },
   cardRose: {
-    backgroundColor: 'rgba(255, 92, 138, 0.055)',
-    borderColor: 'rgba(255, 92, 138, 0.18)',
+    backgroundColor: colors.primaryFaint,
+    borderColor: colors.borderStrong,
   },
   cardDark: {
-    backgroundColor: 'rgba(18, 46, 55, 0.04)',
+    backgroundColor: colors.surfaceSoft,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 13,
     gap: 13,
+    minHeight: minTapTarget,
   },
   settingIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 92, 138, 0.08)',
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -695,18 +798,19 @@ const styles = StyleSheet.create({
   settingTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
+    lineHeight: 21,
   },
   settingDescription: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
-    marginVertical: 4,
+    marginVertical: 2,
   },
   emptyState: {
     alignItems: 'center',
@@ -715,10 +819,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   emptyIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 92, 138, 0.08)',
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 3,
@@ -726,14 +832,14 @@ const styles = StyleSheet.create({
   emptyTitle: {
     color: colors.text,
     fontFamily: fonts.displaySemi,
-    fontSize: 21,
+    fontSize: 22,
     textAlign: 'center',
   },
   emptyMessage: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13.5,
-    lineHeight: 21,
+    fontSize: typography.caption.fontSize,
+    lineHeight: 18,
     textAlign: 'center',
     maxWidth: 280,
   },

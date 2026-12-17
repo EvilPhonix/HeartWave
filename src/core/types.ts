@@ -15,7 +15,10 @@ export interface PeerProfile {
   photoBase64: string | null;
   photoMime: string | null;
   updatedAt: number;
+  card?: boolean;
 }
+
+export type ProfileScope = 'card' | 'full';
 
 export interface PeerRecord {
   userId: string;
@@ -25,9 +28,17 @@ export interface PeerRecord {
   photoMime: string | null;
   profileUpdatedAt: number;
   profileComplete: boolean;
+  /** Whether the cached profile is the full one or an Open-mode discovery card. */
+  profileScope?: ProfileScope;
   firstSeenAt: number;
   lastSeenAt: number;
   rssi: number | null;
+}
+
+export interface BlockedPeer {
+  userId: UserId;
+  alias: string;
+  blockedAt: number;
 }
 
 export interface OutgoingLike {
@@ -35,6 +46,8 @@ export interface OutgoingLike {
   alias: string;
   createdAt: number;
   updatedAt: number;
+  /** How this crush was added: discovered nearby, or entered by HeartWave code. */
+  source?: 'nearby' | 'code';
 }
 
 export interface IncomingLike {
@@ -59,13 +72,35 @@ export interface AlarmItem {
   createdAt: number;
 }
 
+export type DiscoveryMode = 'crush' | 'open';
+
+export interface ConsentState {
+  privacyAcceptedAt: number | null;
+  ageConfirmedAt: number | null;
+}
+
 export interface AppSettings {
   sound: boolean;
   vibration: boolean;
   demoMode: boolean;
   /** Keep the Bluetooth radio running with the screen off (Android pocket mode). */
   backgroundAlerts: boolean;
+  /** How HeartWave introduces you to nearby phones. Crush is private by default. */
+  mode: DiscoveryMode;
+  /** Quick pause: stop scanning and advertising without erasing anything. */
+  discoveryPaused: boolean;
+  /** Mute alarm sound and heartbeat vibration during quiet hours. */
+  quietHoursEnabled: boolean;
+  /** Minutes after midnight when quiet hours begin (default 23:00). */
+  quietStart: number;
+  /** Minutes after midnight when quiet hours end (default 07:00). */
+  quietEnd: number;
 }
+
+export type QuietHoursRange = Pick<
+  AppSettings,
+  'quietHoursEnabled' | 'quietStart' | 'quietEnd'
+>;
 
 export type BlePhase =
   | 'idle'
@@ -105,6 +140,7 @@ export interface IncomingLikeView {
   displayName: string | null;
   photoBase64: string | null;
   photoMime: string | null;
+  firstSeenAt: number;
   lastSeenAt: number;
   mutual: boolean;
   likedByMe: boolean;

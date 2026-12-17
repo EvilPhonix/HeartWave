@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { isDemoId } from '@/core/ids';
@@ -29,7 +29,14 @@ export default function ManageLikesScreen() {
   const demoMode = useAppStore((state) => state.settings.demoMode);
   const toggleLike = useAppStore((state) => state.toggleLike);
   const removeLike = useAppStore((state) => state.removeLike);
+  const blockPeer = useAppStore((state) => state.blockPeer);
+  const markAdmirersSeen = useAppStore((state) => state.markAdmirersSeen);
   const [pendingUnmatch, setPendingUnmatch] = useState<IncomingLikeView | null>(null);
+
+  // Opening the full list also counts as seeing the likes (clears the tab dot).
+  useEffect(() => {
+    markAdmirersSeen();
+  }, [markAdmirersSeen]);
 
   const mutual = views.filter((like) => like.mutual);
   const secret = views.filter((like) => !like.mutual);
@@ -48,6 +55,13 @@ export default function ManageLikesScreen() {
     setPendingUnmatch(like);
   };
 
+  const handleBlock = (like: IncomingLikeView, label: string) => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
+      () => undefined
+    );
+    blockPeer(like.userId, label);
+  };
+
   const confirmUnmatch = () => {
     if (!pendingUnmatch) {
       return;
@@ -60,7 +74,7 @@ export default function ManageLikesScreen() {
     <Screen bottomPadding={0}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.kicker}>ONE-SIDED LIKES</Text>
+          <Text style={styles.kicker}>Quiet likes</Text>
           <Text style={styles.title}>Who likes you</Text>
         </View>
         <IconButton icon="close" label="Close" onPress={() => router.back()} />
@@ -76,7 +90,7 @@ export default function ManageLikesScreen() {
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.legendLock}>
-            <Ionicons name="lock-closed" size={11} color={colors.roseBright} />
+            <Ionicons name="lock-closed" size={11} color={colors.primaryBright} />
           </View>
           <Text style={styles.legendText}>Secret until you both like each other</Text>
         </View>
@@ -96,7 +110,7 @@ export default function ManageLikesScreen() {
                     name={name}
                     photoBase64={like.photoBase64}
                     photoMime={like.photoMime}
-                    size={58}
+                    size={50}
                     ring
                   />
                   <View style={styles.copy}>
@@ -105,7 +119,7 @@ export default function ManageLikesScreen() {
                         {name}
                       </Text>
                       <View style={styles.matchTag}>
-                        <Ionicons name="heart" size={9} color={colors.roseBright} />
+                        <Ionicons name="heart" size={9} color={colors.primaryBright} />
                         <Text style={styles.matchTagLabel}>Match</Text>
                       </View>
                     </View>
@@ -114,6 +128,12 @@ export default function ManageLikesScreen() {
                       {like.isDemo ? ' · Simulated' : ''}
                     </Text>
                   </View>
+                  <IconButton
+                    icon="ban-outline"
+                    label={`Block ${name}`}
+                    size={37}
+                    onPress={() => handleBlock(like, name)}
+                  />
                   <IconButton
                     icon="heart-dislike-outline"
                     label={`Unmatch ${name}`}
@@ -138,13 +158,20 @@ export default function ManageLikesScreen() {
           <View style={styles.list}>
             {secret.map((like) => (
               <View key={like.userId} style={styles.secretCard}>
-                <Avatar name={like.alias} masked size={52} />
-                <View style={styles.copy}>
-                  <Text style={styles.secretName}>{like.alias}</Text>
-                  <Text style={styles.meta}>
-                    {isNearby(like) ? 'Likes you · nearby now' : 'Liked you recently'}
-                    {like.isDemo ? ' · Simulated' : ''}
-                  </Text>
+                <View style={styles.secretTop}>
+                  <Avatar name={like.alias} masked size={46} />
+                  <View style={styles.copy}>
+                    <Text style={styles.secretName}>{like.alias}</Text>
+                    <Text style={styles.meta}>
+                      {isNearby(like) ? 'Likes you · nearby now' : 'Liked you recently'}
+                      {like.isDemo ? ' · Simulated' : ''}
+                    </Text>
+                  </View>
+                  <IconButton
+                    icon="ban-outline"
+                    label={`Block ${like.alias}`}
+                    onPress={() => handleBlock(like, like.alias)}
+                  />
                 </View>
                 <Button
                   label="Like back"
@@ -167,7 +194,7 @@ export default function ManageLikesScreen() {
         <EmptyState
           icon="heart-circle-outline"
           title="No likes yet"
-          message="When someone nearby likes you, the count appears on your Likes tab. You can keep them a mystery for as long as you like."
+          message="When someone nearby likes you, a rose dot appears on your Admirers tab. You can keep them a mystery for as long as you like."
           action={
             <Button
               label="Back to nearby"
@@ -181,7 +208,7 @@ export default function ManageLikesScreen() {
       ) : null}
 
       <View style={styles.footer}>
-        <Ionicons name="shield-checkmark-outline" size={15} color={colors.textDim} />
+        <Ionicons name="shield-checkmark-outline" size={15} color={colors.textMuted} />
         <Text style={styles.footerText}>
           This list is stored only on your phone. It is not uploaded anywhere.
         </Text>
@@ -212,26 +239,23 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   kicker: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: colors.primaryBright,
     fontFamily: fonts.bodySemi,
-    fontSize: 9.5,
-    letterSpacing: 2.2,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   title: {
-    color: colors.white,
+    color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 36,
-    lineHeight: 43,
+    fontSize: 30,
+    lineHeight: 36,
     letterSpacing: -0.5,
-    textShadowColor: 'rgba(8, 62, 72, 0.22)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 10,
   },
   subtitle: {
     color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     marginTop: 8,
     marginBottom: 16,
     maxWidth: 340,
@@ -248,40 +272,42 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: 'rgba(255, 255, 255, 0.035)',
+    backgroundColor: colors.surface,
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   legendLock: {
     width: 19,
     height: 19,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 92, 138, 0.12)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   legendText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
-    fontSize: 10.5,
+    fontSize: 12,
   },
   sectionAction: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
-    fontSize: 10.5,
+    fontSize: 12,
   },
   list: { gap: 9, marginBottom: 7 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 13,
+    gap: 8,
+    padding: 12,
   },
-  copy: { flex: 1, gap: 4 },
+  copy: { flex: 1, gap: 4, minWidth: 0 },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    flexWrap: 'wrap',
+    columnGap: 6,
+    rowGap: 2,
   },
   name: {
     color: colors.text,
@@ -294,43 +320,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 92, 138, 0.15)',
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
   matchTagLabel: {
-    color: colors.roseBright,
+    color: colors.primaryBright,
     fontFamily: fonts.bodySemi,
-    fontSize: 8.5,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 11,
+    letterSpacing: 0.2,
   },
   meta: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
+    fontSize: 12,
   },
   secretCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 13,
+    gap: 10,
+    padding: 12,
     borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  secretTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   secretName: {
-    color: colors.textMuted,
+    color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 14.5,
-    letterSpacing: 0.2,
+    fontSize: 15,
   },
   secretHint: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
-    lineHeight: 16.5,
+    fontSize: 12,
+    lineHeight: 18,
     paddingHorizontal: 6,
     marginBottom: 6,
   },
@@ -342,10 +369,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   footerText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
-    lineHeight: 16.5,
+    fontSize: 12,
+    lineHeight: 18,
     flex: 1,
   },
 });

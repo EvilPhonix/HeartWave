@@ -6,18 +6,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { proximityLabel } from '@/core/ids';
 import type { PeerView } from '@/core/types';
 import { Avatar, Button, IconButton } from '@/ui/components';
-import { colors, fonts, radius, shadow } from '@/ui/theme';
+import { colors, fonts, glow, radius } from '@/ui/theme';
 
 interface NearbySheetProps {
   visible: boolean;
   peers: PeerView[];
   incomingCount: number;
-  mutualCount: number;
   demoMode: boolean;
   bleError: string | null;
   now: number;
   onClose: () => void;
   onToggleLike: (peer: PeerView) => void;
+  onBlockPeer: (peer: PeerView) => void;
   onManageLikes: () => void;
   onTestRing: () => void;
   onRetry: () => void;
@@ -38,12 +38,12 @@ export function NearbySheet({
   visible,
   peers,
   incomingCount,
-  mutualCount,
   demoMode,
   bleError,
   now,
   onClose,
   onToggleLike,
+  onBlockPeer,
   onManageLikes,
   onTestRing,
   onRetry,
@@ -69,7 +69,7 @@ export function NearbySheet({
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.kicker}>CLOSE TO YOU</Text>
+              <Text style={styles.kicker}>Close to you</Text>
               <Text style={styles.title}>Nearby hearts</Text>
             </View>
             <IconButton icon="close" label="Close nearby hearts" onPress={onClose} />
@@ -83,14 +83,15 @@ export function NearbySheet({
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.subtitle}>
-              These people are sharing a card within Bluetooth range right now. Tap a
-              heart to let someone know you like them.
+              These hearts are close within Bluetooth range right now. Tap a heart to
+              quietly like someone. In Crush mode names and photos unlock after you both
+              like each other.
             </Text>
 
             {demoMode ? (
               <View style={styles.note}>
                 <View style={styles.noteIcon}>
-                  <Ionicons name="flask" size={16} color={colors.rose} />
+                  <Ionicons name="flask" size={16} color={colors.primary} />
                 </View>
                 <Text style={styles.noteText}>
                   Demo mode is simulating these hearts. Real Bluetooth discovery is paused.
@@ -115,38 +116,15 @@ export function NearbySheet({
               </View>
             ) : null}
 
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryCell}>
-                <Text style={styles.summaryValue}>{peers.length}</Text>
-                <Text style={styles.summaryLabel}>
-                  {peers.length === 1 ? 'person around' : 'people around'}
-                </Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryCell}>
-                <Text style={[styles.summaryValue, styles.summaryRose]}>{incomingCount}</Text>
-                <Text style={styles.summaryLabel}>
-                  {incomingCount === 1 ? 'nearby like' : 'nearby likes'}
-                </Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryCell}>
-                <Text style={[styles.summaryValue, styles.summaryTeal]}>{mutualCount}</Text>
-                <Text style={styles.summaryLabel}>
-                  {mutualCount === 1 ? 'mutual match' : 'mutual matches'}
-                </Text>
-              </View>
-            </View>
-
             {peers.length === 0 ? (
               <View style={styles.empty}>
                 <View style={styles.emptyIcon}>
-                  <Ionicons name="heart-outline" size={30} color={colors.rose} />
+                  <Ionicons name="heart-outline" size={30} color={colors.primary} />
                 </View>
                 <Text style={styles.emptyTitle}>No hearts in range</Text>
                 <Text style={styles.emptyText}>
-                  Keep LoveAlarm open and Bluetooth on. Names and photos appear here as
-                  people come close.
+                  Keep HeartWave open and Bluetooth on. Hearts appear here as people come
+                  close; names and photos unlock after you both match.
                 </Text>
                 {demoMode ? (
                   <Button
@@ -170,61 +148,73 @@ export function NearbySheet({
                   }`;
 
                   return (
-                    <Pressable
+                    <View
                       key={peer.userId}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${peer.likedByMe ? 'Unlike' : 'Like'} ${name}`}
-                      onPress={() => {
-                        void Haptics.selectionAsync().catch(() => undefined);
-                        onToggleLike(peer);
-                      }}
-                      style={({ pressed }) => [
-                        styles.peerCard,
-                        peer.mutual && styles.peerCardMutual,
-                        pressed && styles.pressed,
-                      ]}
+                      style={[styles.peerCard, peer.mutual && styles.peerCardMutual]}
                     >
-                      <Avatar
-                        name={name}
-                        photoBase64={peer.photoBase64}
-                        photoMime={peer.photoMime}
-                        size={52}
-                        ring={peer.mutual}
-                      />
-                      <View style={styles.peerCopy}>
-                        <View style={styles.nameRow}>
-                          <Text numberOfLines={1} style={styles.peerName}>
-                            {name}
-                          </Text>
-                          {peer.mutual ? (
-                            <View style={styles.matchTag}>
-                              <Ionicons name="heart" size={9} color={colors.roseDeep} />
-                              <Text style={styles.matchTagLabel}>Match</Text>
-                            </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${peer.likedByMe ? 'Unlike' : 'Like'} ${name}`}
+                        onPress={() => {
+                          void Haptics.selectionAsync().catch(() => undefined);
+                          onToggleLike(peer);
+                        }}
+                        style={({ pressed }) => [styles.peerMain, pressed && styles.pressed]}
+                      >
+                        <Avatar
+                          name={name}
+                          photoBase64={peer.photoBase64}
+                          photoMime={peer.photoMime}
+                          size={46}
+                          ring={peer.mutual}
+                        />
+                        <View style={styles.peerCopy}>
+                          <View style={styles.nameRow}>
+                            <Text numberOfLines={1} style={styles.peerName}>
+                              {name}
+                            </Text>
+                            {peer.mutual ? (
+                              <View style={styles.matchTag}>
+                                <Ionicons name="heart" size={9} color={colors.primaryBright} />
+                                <Text style={styles.matchTagLabel}>Match</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.peerMeta}>{meta}</Text>
+                          {peer.likedByMe ? (
+                            <Text style={styles.likedHint}>
+                              {peer.mutual
+                                ? 'You both chose each other'
+                                : 'You quietly liked this heart'}
+                            </Text>
                           ) : null}
                         </View>
-                        <Text style={styles.peerMeta}>{meta}</Text>
-                        {peer.likedByMe ? (
-                          <Text style={styles.likedHint}>
-                            {peer.mutual
-                              ? 'You both chose each other'
-                              : 'You quietly liked this heart'}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View
-                        style={[
+                      </Pressable>
+                      <IconButton
+                        icon="ban-outline"
+                        label={`Block ${name}`}
+                        onPress={() => onBlockPeer(peer)}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${peer.likedByMe ? 'Unlike' : 'Like'} ${name}`}
+                        onPress={() => {
+                          void Haptics.selectionAsync().catch(() => undefined);
+                          onToggleLike(peer);
+                        }}
+                        style={({ pressed }) => [
                           styles.likeButton,
                           peer.likedByMe && styles.likeButtonActive,
+                          pressed && styles.pressed,
                         ]}
                       >
                         <Ionicons
                           name={peer.likedByMe ? 'heart' : 'heart-outline'}
                           size={22}
-                          color={peer.likedByMe ? colors.white : colors.rose}
+                          color={peer.likedByMe ? colors.onAccent : colors.primary}
                         />
-                      </View>
-                    </Pressable>
+                      </Pressable>
+                    </View>
                   );
                 })}
               </View>
@@ -240,7 +230,7 @@ export function NearbySheet({
               style={({ pressed }) => [styles.manageLink, pressed && styles.pressed]}
             >
               <View style={styles.manageIcon}>
-                <Ionicons name="heart-circle-outline" size={21} color={colors.rose} />
+                <Ionicons name="heart-circle-outline" size={21} color={colors.primary} />
               </View>
               <View style={styles.manageCopy}>
                 <Text style={styles.manageTitle}>See who likes you</Text>
@@ -250,14 +240,15 @@ export function NearbySheet({
                     : 'Masked hearts will appear here as people nearby like you'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={17} color={colors.textDim} />
+              <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
             </Pressable>
 
             <View style={styles.privacy}>
-              <Ionicons name="lock-closed-outline" size={14} color={colors.textDim} />
+              <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
               <Text style={styles.privacyText}>
-                A one-sided like stays masked on the other phone. Only a mutual match
-                reveals both of you in the app.
+                In Crush mode a name or photo never leaves the other phone until you both
+                like each other. Block someone to ignore their messages and remove their
+                like or match.
               </Text>
             </View>
           </ScrollView>
@@ -278,22 +269,24 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(5, 32, 38, 0.4)',
+    backgroundColor: colors.overlay,
   },
   sheet: {
     maxHeight: '86%',
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: colors.surfaceSoft,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
+    borderColor: colors.border,
     paddingTop: 10,
-    ...shadow.card,
+    ...glow.sheet,
   },
   handle: {
     alignSelf: 'center',
     width: 44,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(18, 46, 55, 0.16)',
+    backgroundColor: colors.borderStrong,
     marginBottom: 14,
   },
   header: {
@@ -305,17 +298,17 @@ const styles = StyleSheet.create({
   },
   headerCopy: { gap: 4, flex: 1 },
   kicker: {
-    color: colors.rose,
+    color: colors.primaryBright,
     fontFamily: fonts.bodySemi,
-    fontSize: 9.5,
-    letterSpacing: 2.1,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   title: {
     color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 31,
-    lineHeight: 36,
-    letterSpacing: -0.5,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.4,
   },
   scrollContent: {
     paddingHorizontal: 22,
@@ -324,8 +317,8 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     marginBottom: 14,
   },
   note: {
@@ -333,93 +326,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     padding: 11,
-    borderRadius: radius.md,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 92, 138, 0.16)',
-    backgroundColor: 'rgba(255, 92, 138, 0.055)',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.primaryFaint,
     marginBottom: 14,
   },
   noteWarning: {
-    borderColor: 'rgba(185, 132, 40, 0.2)',
-    backgroundColor: 'rgba(185, 132, 40, 0.06)',
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.warningFaint,
   },
   noteIcon: {
     width: 32,
     height: 32,
     borderRadius: 11,
-    backgroundColor: 'rgba(255, 92, 138, 0.1)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   noteIconWarning: {
-    backgroundColor: 'rgba(185, 132, 40, 0.1)',
+    backgroundColor: colors.warningSoft,
   },
   noteText: {
     flex: 1,
     color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingVertical: 14,
-    marginBottom: 14,
-    ...shadow.card,
-  },
-  summaryCell: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  summaryValue: {
-    color: colors.text,
-    fontFamily: fonts.display,
-    fontSize: 22,
-    textAlign: 'center',
-  },
-  summaryRose: { color: colors.roseDeep },
-  summaryTeal: { color: colors.tealDeep },
-  summaryLabel: {
-    color: colors.textDim,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 8.6,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    marginTop: 1,
-  },
-  summaryDivider: {
-    flex: 0,
-    width: 1,
-    height: 27,
-    backgroundColor: colors.border,
+    fontSize: 12,
+    lineHeight: 17,
   },
   list: { gap: 9 },
   peerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: radius.lg,
+    gap: 8,
+    padding: 10,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  peerCardMutual: {
-    borderColor: 'rgba(255, 92, 138, 0.3)',
-    backgroundColor: 'rgba(255, 92, 138, 0.05)',
+  peerMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
   },
-  peerCopy: { flex: 1, gap: 3 },
+  peerCardMutual: {
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.primaryFaint,
+  },
+  peerCopy: { flex: 1, gap: 2, minWidth: 0 },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    flexWrap: 'wrap',
+    columnGap: 5,
+    rowGap: 2,
   },
   peerName: {
     color: colors.text,
@@ -428,46 +391,45 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   peerMeta: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
+    fontSize: 12,
   },
   likedHint: {
-    color: colors.roseDeep,
+    color: colors.primaryBright,
     fontFamily: fonts.bodyMedium,
-    fontSize: 10.2,
+    fontSize: 12,
   },
   matchTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 92, 138, 0.12)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     flexShrink: 0,
   },
   matchTagLabel: {
-    color: colors.roseDeep,
+    color: colors.primaryBright,
     fontFamily: fonts.bodySemi,
-    fontSize: 8.4,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 10,
+    letterSpacing: 0.2,
   },
   likeButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 92, 138, 0.2)',
-    backgroundColor: 'rgba(255, 92, 138, 0.05)',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.primaryFaint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   likeButtonActive: {
-    backgroundColor: colors.rose,
-    borderColor: colors.rose,
-    ...shadow.rose,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    ...glow.coral,
   },
   empty: {
     alignItems: 'center',
@@ -479,7 +441,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 92, 138, 0.08)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
@@ -491,19 +453,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
-    maxWidth: 280,
+    maxWidth: 300,
     marginBottom: 4,
   },
   manageLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -511,10 +473,10 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   manageIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 92, 138, 0.08)',
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -522,13 +484,13 @@ const styles = StyleSheet.create({
   manageTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 13.5,
+    fontSize: 14,
   },
   manageText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.2,
-    lineHeight: 14.5,
+    fontSize: 12,
+    lineHeight: 16,
   },
   privacy: {
     flexDirection: 'row',
@@ -538,10 +500,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   privacyText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.4,
-    lineHeight: 15.5,
+    fontSize: 12,
+    lineHeight: 17,
     flex: 1,
   },
   pressed: { opacity: 0.82 },

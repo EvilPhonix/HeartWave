@@ -1,61 +1,135 @@
-import { Platform } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /**
- * LoveAlarm visual language: a bright cyan-to-blush gradient over a soft,
- * near-white app canvas, with white line art and a single rose accent.
+ * HeartWave design system — the single source of truth for colour, type,
+ * shape, motion, and elevation. Every screen and component reads from here;
+ * screens should not hard-code hex values.
+ *
+ * Palette (rose petal, cream paper, plum ink):
+ *   background  #FFF6F2   surface  #FFFFFF   primary rose   #C2255C
+ *   amber       #8A5E12   text     #3B1F2B   muted text     #6B5260
+ *
+ * Contrast (WCAG 2.1, checked against #FFF6F2, #FFF9F7, #FFFFFF and #FBE9E4):
+ *   text         #3B1F2B  ~ 12.2:1 – 14.8:1
+ *   textMuted    #6B5260  ~ 5.8:1 – 7.0:1   (passes 4.5:1 for body text)
+ *   primary      #C2255C  ~ 4.7:1 – 5.7:1   (passes for text and icons)
+ *   primaryBright#9C1B49  ~ 6.5:1 – 7.9:1
+ *   amber        #8A5E12  ~ 4.7:1 – 5.7:1
+ *   onAccent     #FFF9F7  ~ 5.4:1 on #C2255C and 7.5:1 on #9C1B49
+ *   success #2E6B4F / warning #7A5200 / danger #A83232 all > 5.4:1 on cream.
  */
 export const colors = {
-  background: '#FFF7F9',
-  backgroundDeep: '#F4FBFC',
+  background: '#FFF6F2',
+  backgroundDeep: '#FBE4E0',
   surface: '#FFFFFF',
-  surfaceRaised: '#F7EDF0',
-  surfaceSoft: '#FDF3F6',
-  border: 'rgba(18, 46, 55, 0.08)',
-  borderStrong: 'rgba(255, 92, 138, 0.28)',
-  rose: '#FF5C8A',
-  roseBright: '#FF7C9F',
-  roseDeep: '#D92E63',
-  blush: '#FFE3EA',
-  teal: '#00C8DB',
-  tealDeep: '#0B8593',
-  tealSoft: 'rgba(0, 200, 219, 0.12)',
-  text: '#122F38',
-  textMuted: '#526B73',
-  textDim: '#879AA0',
-  success: '#2F9D6C',
-  warning: '#B98428',
-  danger: '#D3455C',
+  surfaceRaised: '#FBE9E4',
+  surfaceSoft: '#FFF9F7',
+  border: 'rgba(120, 45, 70, 0.12)',
+  borderStrong: 'rgba(194, 37, 92, 0.38)',
+
+  primary: '#C2255C',
+  primaryBright: '#9C1B49',
+  primarySoft: 'rgba(194, 37, 92, 0.10)',
+  primaryFaint: 'rgba(194, 37, 92, 0.05)',
+  primaryTrack: 'rgba(194, 37, 92, 0.42)',
+  glowGold: '#8A5E12',
+  glowGoldSoft: 'rgba(138, 94, 18, 0.14)',
+  glowGoldFaint: 'rgba(138, 94, 18, 0.05)',
+
+  text: '#3B1F2B',
+  textMuted: '#6B5260',
+  /** Warm white for text and icons placed on a rose fill (5.4:1 on #C2255C). */
+  onAccent: '#FFF9F7',
+
+  success: '#2E6B4F',
+  successSoft: 'rgba(46, 107, 79, 0.12)',
+  successBorder: 'rgba(46, 107, 79, 0.3)',
+  warning: '#7A5200',
+  warningSoft: 'rgba(122, 82, 0, 0.12)',
+  warningFaint: 'rgba(122, 82, 0, 0.05)',
+  warningBorder: 'rgba(122, 82, 0, 0.3)',
+  danger: '#A83232',
+  dangerSoft: 'rgba(168, 50, 50, 0.10)',
+  dangerBorder: 'rgba(168, 50, 50, 0.3)',
+
+  /** Warm dim layer behind modals and sheets. */
+  overlay: 'rgba(59, 31, 43, 0.36)',
   white: '#FFFFFF',
   black: '#000000',
 } as const;
 
+/** Soft blush-to-cream gradients; no neon and no dark surfaces. */
 export const gradients = {
-  screen: ['#FFF8FA', '#F4FCFD', '#FFF2F5'] as const,
-  /** The full-bleed LoveAlarm home gradient, sampled from the reference. */
-  hero: ['#00D2E3', '#43CAD7', '#8FCBD3', '#E8C8CF'] as const,
-  rose: ['#FF7C9F', '#E33A70'] as const,
-  roseSoft: ['rgba(255, 92, 138, 0.13)', 'rgba(255, 92, 138, 0.015)'] as const,
-  teal: ['#00D2E3', '#0FA3B4'] as const,
-  tealSoft: ['rgba(0, 200, 219, 0.16)', 'rgba(0, 200, 219, 0.02)'] as const,
-  card: ['rgba(255, 255, 255, 0.94)', 'rgba(255, 255, 255, 0.7)'] as const,
-  gold: ['#F7DCA1', '#D9A557'] as const,
+  screen: ['#FFF9F5', '#FFEEE9', '#FADDE2'] as const,
+  hero: ['#FFFFFF', '#FFF1F2'] as const,
+  coral: ['#C2255C', '#9C1B49'] as const,
+  coralSoft: ['rgba(194, 37, 92, 0.14)', 'rgba(194, 37, 92, 0.03)'] as const,
+  gold: ['#F0D7A4', '#D8B06A'] as const,
+  goldSoft: ['rgba(216, 176, 106, 0.20)', 'rgba(216, 176, 106, 0.02)'] as const,
+  card: ['#FFFFFF', '#FFF1F0'] as const,
+  blush: ['#FFEFF1', '#FFDCE4'] as const,
+  radar: ['#FFFFFF', '#FFF4F4', '#FADCE3'] as const,
 } as const;
 
 export const fonts = {
-  display: 'DMSans_700Bold',
-  displayItalic: 'DMSans_700Bold',
-  displaySemi: 'DMSans_600SemiBold',
-  body: 'DMSans_400Regular',
-  bodyMedium: 'DMSans_500Medium',
-  bodySemi: 'DMSans_600SemiBold',
-  bodyBold: 'DMSans_700Bold',
+  display: 'PlayfairDisplay_700Bold',
+  displayItalic: 'PlayfairDisplay_700Bold_Italic',
+  displaySemi: 'PlayfairDisplay_600SemiBold',
+  body: 'Manrope_400Regular',
+  bodyMedium: 'Manrope_500Medium',
+  bodySemi: 'Manrope_600SemiBold',
+  bodyBold: 'Manrope_700Bold',
 } as const;
+
+/** Scale: titles 28–34, body 16, captions 12. */
+export const typography = {
+  title: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  body: {
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  bodyStrong: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  caption: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  captionStrong: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  kicker: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.2,
+  },
+} as const satisfies Record<string, TextStyle>;
 
 export const radius = {
   sm: 12,
-  md: 18,
-  lg: 24,
-  xl: 32,
+  md: 16,
+  /** Cards use a 24 px radius so everything feels soft and held. */
+  card: 24,
+  lg: 22,
+  xl: 30,
+  sheet: 32,
   pill: 999,
 } as const;
 
@@ -68,35 +142,64 @@ export const spacing = {
   xxl: 44,
 } as const;
 
-export const shadow = {
-  rose: Platform.select({
+/** Minimum touch target (Android 48 dp / iOS 44 pt). Use for every control. */
+export const minTapTarget = 48;
+
+/**
+ * Motion tokens. Ambient motion is slow (a full pulse is 4 s); every animated
+ * component must fall back to a simple opacity fade when reduce-motion is on
+ * (see `useReducedMotion`).
+ */
+export const motion = {
+  pulse: 4000,
+  ripple: 2600,
+  heartbeat: 600,
+  fade: 700,
+  press: 120,
+} as const;
+
+/**
+ * Soft warm rose-tinted shadows instead of hard dark ones. Android gets a
+ * gentle elevation, and web gets a matching box-shadow so the app previews
+ * the same depth everywhere.
+ */
+type Shadow = {
+  shadowColor?: string;
+  shadowOpacity?: number;
+  shadowRadius?: number;
+  shadowOffset?: { width: number; height: number };
+  elevation?: number;
+  boxShadow?: string;
+};
+
+const softShadow = (
+  color: string,
+  opacity: number,
+  blur: number,
+  elevation: number,
+  webShadow: string
+): Shadow =>
+  Platform.select({
     ios: {
-      shadowColor: colors.roseDeep,
-      shadowOpacity: 0.28,
-      shadowRadius: 20,
-      shadowOffset: { width: 0, height: 10 },
+      shadowColor: color,
+      shadowOpacity: opacity,
+      shadowRadius: blur,
+      shadowOffset: { width: 0, height: 0 },
     },
-    android: { elevation: 8 },
+    android: { elevation },
+    web: { boxShadow: webShadow },
     default: {},
-  }),
-  card: Platform.select({
-    ios: {
-      shadowColor: '#7A2A3C',
-      shadowOpacity: 0.1,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 8 },
-    },
-    android: { elevation: 3 },
-    default: {},
-  }),
-  seal: Platform.select({
-    ios: {
-      shadowColor: '#7A2A3C',
-      shadowOpacity: 0.22,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 8 },
-    },
-    android: { elevation: 6 },
-    default: {},
-  }),
+  }) ?? {};
+
+export const glow = {
+  coral: softShadow(
+    colors.primary,
+    0.3,
+    16,
+    4,
+    '0 8px 22px rgba(194, 37, 92, 0.28)'
+  ),
+  gold: softShadow('#8A5E12', 0.18, 16, 3, '0 6px 18px rgba(138, 94, 18, 0.16)'),
+  card: softShadow('#8A4A5E', 0.12, 18, 2, '0 8px 24px rgba(138, 74, 94, 0.12)'),
+  sheet: softShadow('#8A4A5E', 0.16, 28, 6, '0 16px 40px rgba(138, 74, 94, 0.16)'),
 } as const;

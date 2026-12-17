@@ -1,9 +1,9 @@
-# Prompt for GitHub Copilot — Publish LoveAlarm source code + APK release
+# Prompt for GitHub Copilot — Publish HeartWave source code + APK release
 
 > Paste everything below the horizontal rule into GitHub Copilot Chat (agent mode, e.g. "Copilot Edits" / "Agent" in VS Code) with the workspace opened at `D:\LoveAlarm`.
 
 > **Version note (Dec 2026):** this prompt was written for 1.0.0. The current build is
-> **1.1.0** (`versionCode` 2, APK at `C:\LoveAlarmBuild\LoveAlarm-1.1.0-android.apk`,
+> **1.1.0** (`versionCode` 2, APK at `C:\LoveAlarmBuild\HeartWave-1.1.0-android.apk`,
 > SHA-256 `B0DEDEC8DB60BE328024DFA9E113BB43F6A1A8DA2FBE777F9515E6392DC5ADA3`). Android is
 > the only shipped platform; no iOS build is produced or promised. Update the version
 > strings below before publishing.
@@ -12,7 +12,7 @@
 
 ## Role
 
-You are the release engineer for this project. Your job is to publish the existing `LoveAlarm` source code to a **new public GitHub repository** and cut a **GitHub Release** that includes the already-built APK as a downloadable asset, together with accurate documentation and release copy.
+You are the release engineer for this project. Your job is to publish the existing `HeartWave` source code to a **new public GitHub repository** and cut a **GitHub Release** that includes the already-built APK as a downloadable asset, together with accurate documentation and release copy.
 
 Work step by step. Before each destructive or public action (creating the repo, pushing, publishing the release), state what you are about to do. Do not skip verification steps.
 
@@ -21,12 +21,12 @@ Work step by step. Before each destructive or public action (creating the repo, 
 | Item | Value |
 | --- | --- |
 | Local project path | `D:\LoveAlarm` |
-| App name / brand | LoveAlarm |
-| npm package name | `lovealarm` |
-| Version | `1.0.0` (Android `versionCode` 1) |
-| Android application ID | `com.lovealarm.nearby` |
-| iOS bundle identifier | `com.lovealarm.nearby` |
-| Deep-link scheme | `lovealarm` |
+| App name / brand | HeartWave |
+| npm package name | `heartwave` |
+| Version | `1.0.0` (Android `versionCode` 5) |
+| Android application ID | `com.heartwave.app` |
+| iOS bundle identifier | `com.heartwave.app` |
+| Deep-link scheme | `heartwave` |
 | Framework | Expo SDK `~58.1.1` |
 | React Native | `0.88.1` (Hermes on, New Architecture on) |
 | React | `19.3.0` |
@@ -43,7 +43,7 @@ Work step by step. Before each destructive or public action (creating the repo, 
 | APK signing | V2, **Android Debug** certificate (`CN=Android Debug`) |
 | Test status | `tsc --noEmit` clean, `expo lint` clean, `npm test` 29/29 |
 
-Suggested repository name: **`lovealarm`**. Visibility: **public**. Default branch: **`main`**.
+Suggested repository name: **`heartwave`**. Visibility: **public**. Default branch: **`main`**.
 
 ## Hard constraints
 
@@ -98,14 +98,14 @@ Create these files, in this order. Keep them tight, factual, and consistent with
 
 ### 2.1 `README.md` (edit, do not rewrite)
 
-Prepend above the current `# LoveAlarm` heading:
+Prepend above the current `# HeartWave` heading:
 
 - Centred title line, one-sentence tagline, and a badges row containing **only** a static MIT license badge (`https://img.shields.io/badge/license-MIT-blue`) and a static platform badge (`Android 8.0+`). No dynamic/CI badges yet.
 - A `## Download` section near the top with a table:
   | Version | File | Size | SHA-256 | Download |
   |---|---|---|---|---|
-  | 1.0.0 | `LoveAlarm-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/<GITHUB_USERNAME>/lovealarm/releases/latest) |
-- A short `### Install on your phone` subsection: enable "Install unknown apps" for the file manager, open the APK, or use `adb install -r LoveAlarm-1.0.0-android.apk`. Note that Android may show a Play Protect warning because the build is debug-signed, and that the app needs Bluetooth + "Nearby devices" permission on first launch.
+  | 1.0.0 | `HeartWave-1.0.0-android.apk` | 89 MB | `7B96C33E…8D38C6` | [GitHub Releases](https://github.com/<GITHUB_USERNAME>/heartwave/releases/latest) |
+- A short `### Install on your phone` subsection: enable "Install unknown apps" for the file manager, open the APK, or use `adb install -r HeartWave-1.0.0-android.apk`. Note that Android may show a Play Protect warning because the build is debug-signed, and that the app needs Bluetooth + "Nearby devices" permission on first launch.
 - A `### Requirements` line: Android 8.0 (API 26) or newer, two phones for real discovery (Demo mode works on one).
 
 Then keep the entire existing README body unchanged, and after it append:
@@ -124,9 +124,9 @@ Then keep the entire existing README body unchanged, and after it append:
 This is the text uploaded with the release. Required shape:
 
 ```markdown
-## LoveAlarm 1.0.0 — first public build
+## HeartWave 1.0.0 — first public build
 
-LoveAlarm is an offline, nearby-only dating alarm. Two phones find each other over
+HeartWave is an offline, nearby-only dating alarm. Two phones find each other over
 Bluetooth LE; you can quietly like the people around you, and your phone rings when
 someone who likes you comes into range. Names and photos stay hidden until the like
 is mutual. No accounts, no backend, no analytics.
@@ -135,10 +135,10 @@ is mutual. No accounts, no backend, no analytics.
 - ...
 
 ### Install
-1. Download `LoveAlarm-1.0.0-android.apk` below.
+1. Download `HeartWave-1.0.0-android.apk` below.
 2. Allow "install unknown apps" for your file manager, open the APK.
 3. Grant Bluetooth / Nearby devices access and create a profile.
-Or: `adb install -r LoveAlarm-1.1.0-android.apk`
+Or: `adb install -r HeartWave-1.1.0-android.apk`
 
 ### Known limitations
 - Foreground only: scanning, advertising and alarms stop when the app leaves the foreground.
@@ -150,14 +150,14 @@ Or: `adb install -r LoveAlarm-1.1.0-android.apk`
 ### Checksums
 | File | SHA-256 |
 |---|---|
-| LoveAlarm-1.0.0-android.apk | 7B96C33EF56CEAAC0089973A39D3AE3EB5F932841D086FDF9EDF1AB5208D38C6 |
+| HeartWave-1.0.0-android.apk | 7B96C33EF56CEAAC0089973A39D3AE3EB5F932841D086FDF9EDF1AB5208D38C6 |
 
 Requires Android 8.0 (API 26)+ · arm64-v8a / armeabi-v7a / x86_64 / x86 · 89 MB
 ```
 
 ### 2.4 `PRIVACY.md`
 
-Plain-language, accurate to the code: no account, no server, no analytics, no crash reporting, no ads; data stored in AsyncStorage under `lovealarm-store-v1`; BLE advertising may be observable by nearby devices; profile name/photo are exchanged directly with peers over BLE once mutual (or when responding to a profile request — check `src/core/protocol.ts` and describe what actually happens, do not overclaim); RSSI is not location; Google Play data-safety style summary at the end (no data collected / shared). Verify each claim against `src/store/appStore.ts`, `src/ble/bleEngine.ts`, and `src/core/protocol.ts` before writing it.
+Plain-language, accurate to the code: no account, no server, no analytics, no crash reporting, no ads; data stored in AsyncStorage under `heartwave-store-v1`; BLE advertising may be observable by nearby devices; profile name/photo are exchanged directly with peers over BLE once mutual (or when responding to a profile request — check `src/core/protocol.ts` and describe what actually happens, do not overclaim); RSSI is not location; Google Play data-safety style summary at the end (no data collected / shared). Verify each claim against `src/store/appStore.ts`, `src/ble/bleEngine.ts`, and `src/core/protocol.ts` before writing it.
 
 ### 2.5 `CONTRIBUTING.md`
 
@@ -202,7 +202,7 @@ git status --short
 
 Review `git status --short` output before committing and confirm nothing forbidden is staged. Then commit in a small number of logical commits (2–4 max), e.g.:
 
-1. `chore: import LoveAlarm 1.0.0 Expo project`
+1. `chore: import HeartWave 1.0.0 Expo project`
 2. `docs: add README, changelog, privacy policy and contributing guide`
 3. `ci: add preview APK workflow`
 
@@ -222,23 +222,23 @@ Do **not** add a CI status badge while this is unresolved.
 ## Phase 6 — Publish the repository
 
 ```powershell
-gh repo create lovealarm --public --source . --remote origin --description "Offline, nearby-only dating alarm for Android — Bluetooth LE proximity, quiet likes, no accounts or backend."
+gh repo create heartwave --public --source . --remote origin --description "Offline, nearby-only dating alarm for Android — Bluetooth LE proximity, quiet likes, no accounts or backend."
 git push -u origin main
 ```
 
 Then confirm:
-- `gh repo view <GITHUB_USERNAME>/lovealarm --json name,visibility,defaultBranchRef`
-- `gh api repos/<GITHUB_USERNAME>/lovealarm/topics` after setting topics via
-  `gh api -X PUT repos/<GITHUB_USERNAME>/lovealarm/topics -f names[]=expo ...` (or the web UI).
+- `gh repo view <GITHUB_USERNAME>/heartwave --json name,visibility,defaultBranchRef`
+- `gh api repos/<GITHUB_USERNAME>/heartwave/topics` after setting topics via
+  `gh api -X PUT repos/<GITHUB_USERNAME>/heartwave/topics -f names[]=expo ...` (or the web UI).
 
 ## Phase 7 — Create the GitHub Release
 
-1. Rename a **copy** of the APK to `LoveAlarm-1.0.0-android.apk` (keep the original `D:\LoveAlarm\lovealarm-release.apk` untouched; the copy must not be inside the git tree — put it in `C:\LoveAlarmBuild\` or `%TEMP%`).
+1. Rename a **copy** of the APK to `HeartWave-1.0.0-android.apk` (keep the original `D:\LoveAlarm\lovealarm-release.apk` untouched; the copy must not be inside the git tree — put it in `C:\LoveAlarmBuild\` or `%TEMP%`).
 2. Generate `SHA256SUMS.txt` next to that copy:
    ```powershell
-   $apk = 'C:\LoveAlarmBuild\LoveAlarm-1.0.0-android.apk'
+   $apk = 'C:\LoveAlarmBuild\HeartWave-1.0.0-android.apk'
    $hash = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
-   "$hash  LoveAlarm-1.0.0-android.apk" | Set-Content -Encoding ascii C:\LoveAlarmBuild\SHA256SUMS.txt
+   "$hash  HeartWave-1.0.0-android.apk" | Set-Content -Encoding ascii C:\LoveAlarmBuild\SHA256SUMS.txt
    ```
    Confirm the hash equals `7b96c33ef56ceaac0089973a39d3ae3eb5f932841d086fdf9edf1ab5208d38c6`. If it does not, stop and tell me — do not publish.
 3. Verify the APK is the right one:
@@ -248,12 +248,12 @@ Then confirm:
    Expect `versionName='1.0.0'`, `minSdkVersion:'26'`, four ABIs.
 4. Tag and publish **after** the release notes file is committed and pushed:
    ```powershell
-   git tag -a v1.0.0 -m "LoveAlarm 1.0.0"
+   git tag -a v1.0.0 -m "HeartWave 1.0.0"
    git push origin v1.0.0
    gh release create v1.0.0 `
-     'C:\LoveAlarmBuild\LoveAlarm-1.0.0-android.apk#LoveAlarm-1.0.0-android.apk' `
+     'C:\LoveAlarmBuild\HeartWave-1.0.0-android.apk#HeartWave-1.0.0-android.apk' `
      'C:\LoveAlarmBuild\SHA256SUMS.txt' `
-     --title "LoveAlarm 1.0.0 — first public APK" `
+     --title "HeartWave 1.0.0 — first public APK" `
      --notes-file RELEASE_NOTES_v1.0.0.md `
      --verify-tag
    ```

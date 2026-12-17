@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible LoveAlarm issue.
+description: Report a reproducible HeartWave issue.
 labels: [bug]
 body:
   - type: textarea
@@ -44,7 +44,7 @@ body:
   - type: input
     id: devices-in-range
     attributes:
-      label: How many LoveAlarm devices were in range?
+      label: How many HeartWave devices were in range?
     validations:
       required: true
   - type: textarea

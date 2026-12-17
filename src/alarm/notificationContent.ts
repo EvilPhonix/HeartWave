@@ -17,11 +17,11 @@ export function alarmNotificationCopy(
     const name = alarm.displayName?.trim() || 'Someone nearby';
     return {
       title: `${name} likes you too`,
-      body: 'You both said yes. Open LoveAlarm while you are still close.',
+      body: 'You both said yes. Open HeartWave while you are still close.',
     };
   }
   return {
     title: 'Someone nearby likes you',
-    body: 'A secret admirer is close. Open LoveAlarm to answer while they are still nearby.',
+    body: 'A secret admirer is close. Open HeartWave to answer while they are still nearby.',
   };
 }

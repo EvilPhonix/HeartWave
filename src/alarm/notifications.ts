@@ -3,24 +3,32 @@ import { AppState, Platform } from 'react-native';
 
 import { alarmNotificationCopy } from '@/alarm/notificationContent';
 import type { AlarmItem } from '@/core/types';
+import { colors } from '@/ui/theme';
 
 /** Android 8+ plays notification sound from the channel, not the notification. */
-export const ALARM_CHANNEL_ID = 'love-alarm-v2';
+export const ALARM_CHANNEL_ID = 'heartwave-alarm-v3';
 /** Used when the app's own Sound setting is off but vibration is on; Android channels cannot be muted per notification. */
-export const QUIET_ALARM_CHANNEL_ID = 'love-alarm-quiet-v2';
+export const QUIET_ALARM_CHANNEL_ID = 'heartwave-alarm-quiet-v3';
 /** Used when the native chime and vibration already ran: the notification is only visual. */
-export const SILENT_ALARM_CHANNEL_ID = 'love-alarm-silent-v2';
-export const ALARM_SOUND = 'love_alarm.mp3';
-export const ALARM_NOTIFICATION_URL = '/likes';
+export const SILENT_ALARM_CHANNEL_ID = 'heartwave-alarm-silent-v3';
+export const ALARM_SOUND = 'heartwave_alarm.mp3';
+export const ALARM_NOTIFICATION_URL = '/admirers';
 
 /**
  * Channel settings are frozen by Android after the first creation, which is why
- * the ids carry a version: 1.1.x created `love-alarm` / `love-alarm-quiet`, and
- * an upgrade could never change their sound or vibration. A new id gets the
- * settings this version actually needs, and the old channels are removed so the
- * system settings list does not grow duplicates.
+ * the ids carry a version: if a future release needs different sound or
+ * vibration settings it bumps the suffix, and the old channels are removed so
+ * the system settings list does not grow duplicates. The v1 and v2 channels from
+ * earlier builds are deleted so the official release's new chime takes effect.
  */
-const LEGACY_CHANNEL_IDS = ['love-alarm', 'love-alarm-quiet'];
+const LEGACY_ALARM_CHANNEL_IDS = [
+  'heartwave-alarm-v1',
+  'heartwave-alarm-quiet-v1',
+  'heartwave-alarm-silent-v1',
+  'heartwave-alarm-v2',
+  'heartwave-alarm-quiet-v2',
+  'heartwave-alarm-silent-v2',
+] as const;
 const VIBRATION_PATTERN = [0, 260, 180, 260, 180, 420];
 
 let handlerInstalled = false;
@@ -53,6 +61,11 @@ function ensureAlarmChannels(): Promise<void> {
 }
 
 async function createAlarmChannels(): Promise<void> {
+  await Promise.all(
+    LEGACY_ALARM_CHANNEL_IDS.map((channelId) =>
+      Notifications.deleteNotificationChannelAsync(channelId).catch(() => undefined)
+    )
+  );
   await Notifications.setNotificationChannelAsync(ALARM_CHANNEL_ID, {
     name: 'Nearby alarms',
     description: 'Rings when someone nearby likes you.',
@@ -70,7 +83,7 @@ async function createAlarmChannels(): Promise<void> {
     },
     vibrationPattern: VIBRATION_PATTERN,
     enableVibrate: true,
-    lightColor: '#FF5C8A',
+    lightColor: colors.primary,
   });
   await Notifications.setNotificationChannelAsync(QUIET_ALARM_CHANNEL_ID, {
     name: 'Nearby alarms (vibrate only)',
@@ -80,7 +93,7 @@ async function createAlarmChannels(): Promise<void> {
     sound: null,
     vibrationPattern: VIBRATION_PATTERN,
     enableVibrate: true,
-    lightColor: '#FF5C8A',
+    lightColor: colors.primary,
   });
   await Notifications.setNotificationChannelAsync(SILENT_ALARM_CHANNEL_ID, {
     name: 'Nearby alarms (visual)',
@@ -89,20 +102,13 @@ async function createAlarmChannels(): Promise<void> {
     importance: Notifications.AndroidImportance.HIGH,
     sound: null,
     enableVibrate: false,
-    lightColor: '#FF5C8A',
+    lightColor: colors.primary,
   });
-  // Clean up the channels 1.1.x created so the user's settings list does not
-  // keep two dead entries. Deleting a missing channel throws on some systems.
-  await Promise.all(
-    LEGACY_CHANNEL_IDS.map((id) =>
-      Notifications.deleteNotificationChannelAsync(id).catch(() => undefined)
-    )
-  );
 }
 
 /**
  * The app's chime and vibration are owned by `useAlarmAlerts`, so a notification
- * is shown only when LoveAlarm is not in front.
+ * is shown only when HeartWave is not in front.
  */
 export function installAlarmNotificationHandler(): void {
   if (!notificationsSupported() || handlerInstalled) {
@@ -131,6 +137,24 @@ function permissionGranted(status: Notifications.NotificationPermissionsStatus):
     // eslint-disable-next-line import/namespace
     status.ios?.status === Notifications.IosAuthorizationStatus.EPHEMERAL
   );
+}
+
+export type AlarmNotificationPermission = 'granted' | 'missing' | 'blocked' | 'unsupported';
+
+/** Reads the notification permission without showing a prompt. */
+export async function getAlarmNotificationStatus(): Promise<AlarmNotificationPermission> {
+  if (!notificationsSupported()) {
+    return 'unsupported';
+  }
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (permissionGranted(current)) {
+      return 'granted';
+    }
+    return current.canAskAgain ? 'missing' : 'blocked';
+  } catch {
+    return 'blocked';
+  }
 }
 
 /**
@@ -191,12 +215,12 @@ export async function postAlarmNotification(
     await Notifications.scheduleNotificationAsync({
       // A fresh id per alarm: reusing the peer id would silently replace the
       // previous notification and skip its sound when a like returns.
-      identifier: `love-alarm-${alarm.id}`,
+      identifier: `heartwave-alarm-${alarm.id}`,
       content: {
         title: copy.title,
         body: copy.body,
         sound: sound ? ALARM_SOUND : undefined,
-        color: '#FF5C8A',
+        color: colors.primary,
         vibrate: vibration ? VIBRATION_PATTERN : undefined,
         priority: Notifications.AndroidNotificationPriority.MAX,
         data: { url: ALARM_NOTIFICATION_URL },
@@ -214,7 +238,7 @@ export async function dismissAlarmNotifications(): Promise<void> {
   }
   try {
     // Only the app's own alarm notifications are cleared. `dismissAll` would
-    // also cancel the "LoveAlarm is listening" foreground-service notice.
+    // also cancel the "HeartWave is listening" foreground-service notice.
     const presented = await Notifications.getPresentedNotificationsAsync();
     await Promise.all(
       presented

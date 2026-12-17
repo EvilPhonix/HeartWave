@@ -5,7 +5,7 @@ import { colors } from '@/ui/theme';
 
 const TICKS = Array.from({ length: 16 }, (_, index) => index * (360 / 16));
 
-/** A small white line-art seal with a heart at its center, from the reference. */
+/** A small line-art seal with a coral heart at its center. */
 export function HeartSeal({ size = 74 }: { size?: number }) {
   return (
     <View
@@ -59,7 +59,7 @@ export function HeartSeal({ size = 74 }: { size?: number }) {
           },
         ]}
       >
-        <Ionicons name="heart" size={size * 0.27} color={colors.white} />
+        <Ionicons name="heart" size={size * 0.27} color={colors.onAccent} />
       </View>
     </View>
   );
@@ -69,24 +69,24 @@ const styles = StyleSheet.create({
   stage: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.surfaceRaised,
   },
   outerRing: {
     position: 'absolute',
     borderWidth: 1.4,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: colors.borderStrong,
   },
   innerRing: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.46)',
+    borderColor: colors.border,
   },
   tick: {
     position: 'absolute',
     width: 1.4,
     height: 6,
     borderRadius: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: colors.textMuted,
     top: '50%',
     left: '50%',
     marginTop: -3,
@@ -95,8 +95,8 @@ const styles = StyleSheet.create({
   heartPlate: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: colors.primary,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
+    borderColor: colors.primaryBright,
   },
 });

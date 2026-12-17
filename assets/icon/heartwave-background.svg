@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="80" y1="32" x2="944" y2="992" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF9F6"/>
+      <stop offset="0.5" stop-color="#FFEDEB"/>
+      <stop offset="1" stop-color="#FADCE3"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="280" cy="160" r="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0D7A4" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#F0D7A4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#tile)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+</svg>

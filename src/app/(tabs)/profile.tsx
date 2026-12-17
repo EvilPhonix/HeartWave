@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -12,9 +12,15 @@ import {
   View,
 } from 'react-native';
 
+import { heartWaveCodeFor } from '@/core/heartwaveCode';
+import { useCopyHeartWaveCode } from '@/hooks/useCopyHeartWaveCode';
+import { useNow } from '@/hooks/useNow';
 import { pickAndPreparePhoto, type SelectedPhoto } from '@/lib/photos';
 import { useAppStore } from '@/store/appStore';
-import { useAllIncomingLikeViews } from '@/store/useSelectors';
+import {
+  useAllIncomingLikeViews,
+  useNearbyPeerViews,
+} from '@/store/useSelectors';
 import {
   Avatar,
   Button,
@@ -23,14 +29,17 @@ import {
   Sheet,
   photoDataUri,
 } from '@/ui/components';
-import { colors, fonts, radius, shadow } from '@/ui/theme';
+import { colors, fonts, glow, gradients, radius } from '@/ui/theme';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useAppStore((state) => state.profile);
+  const mode = useAppStore((state) => state.settings.mode);
   const likes = useAppStore((state) => state.likes);
   const updateProfile = useAppStore((state) => state.updateProfile);
   const incoming = useAllIncomingLikeViews();
+  const now = useNow(10_000);
+  const peers = useNearbyPeerViews(now);
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile?.displayName ?? '');
@@ -44,12 +53,19 @@ export default function ProfileScreen() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const ownCode = useMemo(
+    () => (profile ? heartWaveCodeFor(profile.userId) : null),
+    [profile]
+  );
+  const { copied, copy } = useCopyHeartWaveCode(ownCode);
+
   if (!profile) {
     return <Redirect href="/onboarding" />;
   }
 
   const mutualCount = incoming.filter((like) => like.mutual).length;
   const outgoingCount = Object.keys(likes).length;
+  const nearbyCount = peers.length;
 
   const beginEdit = () => {
     setName(profile.displayName);
@@ -114,8 +130,8 @@ export default function ProfileScreen() {
     <Screen bottomPadding={0}>
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.kicker}>THE CARD IN YOUR POCKET</Text>
-          <Text style={styles.title}>You</Text>
+          <Text style={styles.kicker}>Your card</Text>
+          <Text style={styles.title}>Profile</Text>
         </View>
         {!editing ? (
           <Pressable
@@ -124,7 +140,7 @@ export default function ProfileScreen() {
             onPress={beginEdit}
             style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
           >
-            <Ionicons name="pencil" size={13} color={colors.white} />
+            <Ionicons name="pencil" size={13} color={colors.text} />
             <Text style={styles.editLabel}>Edit</Text>
           </Pressable>
         ) : (
@@ -148,7 +164,7 @@ export default function ProfileScreen() {
           <>
             <View style={styles.identityCard}>
               <LinearGradient
-                colors={['#FFF5F8', '#FFFFFF', '#EFFBFD']}
+                colors={gradients.card}
                 start={{ x: 0.05, y: 0 }}
                 end={{ x: 0.95, y: 1 }}
                 style={StyleSheet.absoluteFill}
@@ -162,10 +178,10 @@ export default function ProfileScreen() {
                     photoMime={profile.photoMime}
                     size={104}
                     ring
-                    style={shadow.rose}
+                    style={glow.coral}
                   />
                   <View style={styles.avatarSticker}>
-                    <Ionicons name="heart" size={11} color={colors.white} />
+                    <Ionicons name="heart" size={11} color={colors.onAccent} />
                   </View>
                 </View>
 
@@ -184,31 +200,62 @@ export default function ProfileScreen() {
               <View style={styles.identityRule} />
 
               <View style={styles.identityFootRow}>
-                <Ionicons name="bluetooth" size={14} color={colors.tealDeep} />
+                <Ionicons name="bluetooth" size={14} color={colors.primary} />
                 <Text style={styles.identityFootText}>
-                  Shared only while LoveAlarm is open. No account, no server, no cloud
-                  copy.
+                  Shared over Bluetooth with nearby phones while HeartWave is running.
+                  No account, no server, no cloud copy.
                 </Text>
               </View>
             </View>
 
             <View style={styles.statsStrip}>
               <Stat value={incoming.length} label="likes" />
-              <View style={styles.statDivider} />
-              <Stat value={mutualCount} label="mutual" />
-              <View style={styles.statDivider} />
-              <Stat value={outgoingCount} label="you liked" />
+              <Stat value={mutualCount} label="matches" />
+              <Stat value={outgoingCount} label="liked" />
+              <Stat value={nearbyCount} label="nearby" />
+            </View>
+
+            <SectionLabel>Your HeartWave code</SectionLabel>
+            <View style={styles.codeCard}>
+              <View style={styles.codeIcon}>
+                <Ionicons name="heart" size={18} color={colors.primaryBright} />
+              </View>
+              <Text style={styles.codeValue} selectable>
+                {ownCode ?? 'Code unavailable'}
+              </Text>
+              <Text style={styles.codeHint}>
+                Let someone add you before you meet. The code holds only your random
+                HeartWave ID — no name or photo.
+              </Text>
+              <View style={styles.codeActions}>
+                <Button
+                  label={copied ? 'Copied' : 'Copy code'}
+                  icon={copied ? 'checkmark' : 'copy-outline'}
+                  variant="soft"
+                  compact
+                  disabled={!ownCode}
+                  onPress={() => void copy()}
+                  style={styles.codeButton}
+                />
+                <Button
+                  label="Add a crush"
+                  icon="person-add-outline"
+                  compact
+                  onPress={() => router.push('/add-crush')}
+                  style={styles.codeButton}
+                />
+              </View>
             </View>
 
             <SectionLabel>Just for you</SectionLabel>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Manage who likes you"
-              onPress={() => router.push('/manage-likes')}
+              accessibilityLabel="Open Admirers"
+              onPress={() => router.navigate('/admirers')}
               style={({ pressed }) => [styles.linkCard, pressed && styles.pressed]}
             >
               <View style={styles.linkIcon}>
-                <Ionicons name="heart-circle-outline" size={22} color={colors.roseBright} />
+                <Ionicons name="heart-circle-outline" size={22} color={colors.primaryBright} />
               </View>
               <View style={styles.linkCopy}>
                 <Text style={styles.linkTitle}>Who likes you</Text>
@@ -218,7 +265,7 @@ export default function ProfileScreen() {
                     : 'No likes yet. Your secret admirers stay hidden.'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={17} color={colors.textDim} />
+              <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
             </Pressable>
 
             <View style={styles.privacyNote}>
@@ -228,8 +275,9 @@ export default function ProfileScreen() {
               <View style={styles.privacyCopy}>
                 <Text style={styles.privacyTitle}>What leaves this phone</Text>
                 <Text style={styles.privacyText}>
-                  Nearby LoveAlarm phones can receive your name, your resized photo, and
-                  whether you liked them. Nothing goes to a server.
+                  {mode === 'open'
+                    ? 'Nearby HeartWave phones can receive a rotating token, your random HeartWave ID, a first-name-and-photo discovery card, and whether you liked them. Your full profile unlocks only after you both like each other. Nothing goes to a server.'
+                    : 'Nearby HeartWave phones can receive a rotating token, your random HeartWave ID, and whether you liked them. Your name and photo are only sent after you both like each other. Nothing goes to a server.'}
                 </Text>
               </View>
             </View>
@@ -250,23 +298,28 @@ export default function ProfileScreen() {
                     <Ionicons
                       name={photoBusy ? 'hourglass-outline' : 'camera-outline'}
                       size={24}
-                      color={colors.roseBright}
+                      color={colors.primaryBright}
                     />
                   </View>
                 )}
                 <View style={styles.photoAdd}>
-                  <Ionicons name="add" size={13} color={colors.white} />
+                  <Ionicons name="add" size={13} color={colors.onAccent} />
                 </View>
               </Pressable>
 
               <View style={styles.editPhotoCopy}>
                 <Text style={styles.editPhotoTitle}>Make it feel like you.</Text>
                 <Text style={styles.editPhotoHint}>
-                  A photo is optional. It is resized to a small JPEG before it is shared
-                  nearby.
+                  A photo is optional. It is resized to a small JPEG and shared according
+                  to your discovery mode.
                 </Text>
                 {photoPreviewUri ? (
-                  <Pressable onPress={removePhoto} accessibilityRole="button">
+                  <Pressable
+                    onPress={removePhoto}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    style={styles.removeButton}
+                  >
                     <Text style={styles.removeLabel}>Remove photo</Text>
                   </Pressable>
                 ) : null}
@@ -276,7 +329,7 @@ export default function ProfileScreen() {
             <View style={styles.divider} />
 
             <View style={styles.nameField}>
-              <Text style={styles.label}>YOUR NAME</Text>
+              <Text style={styles.label}>Your name</Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
@@ -284,12 +337,14 @@ export default function ProfileScreen() {
                 maxLength={30}
                 autoCapitalize="words"
                 autoCorrect={false}
-                selectionColor={colors.rose}
+                selectionColor={colors.primary}
                 placeholder="Your name"
-                placeholderTextColor={colors.textDim}
+                placeholderTextColor={colors.textMuted}
               />
               <Text style={styles.inputHint}>
-                Nearby phones receive this name over Bluetooth.
+                {mode === 'open'
+                  ? 'Shown on your Open-mode discovery card and after a match.'
+                  : 'Only shared after a mutual like in Crush mode.'}
               </Text>
             </View>
 
@@ -328,53 +383,53 @@ const styles = StyleSheet.create({
   },
   headerCopy: { flex: 1 },
   kicker: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: colors.textMuted,
     fontFamily: fonts.bodySemi,
-    fontSize: 9.5,
-    letterSpacing: 2.2,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   title: {
-    color: colors.white,
+    color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 42,
-    lineHeight: 48,
-    letterSpacing: -0.7,
-    textShadowColor: 'rgba(8, 62, 72, 0.22)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 10,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.4,
   },
   subtitle: {
-    color: 'rgba(255, 255, 255, 0.86)',
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     marginTop: 6,
-    maxWidth: 326,
+    maxWidth: 360,
   },
   editButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    minHeight: 48,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     borderRadius: radius.pill,
-    paddingHorizontal: 13,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    marginBottom: 6,
+    marginBottom: 2,
   },
   editLabel: {
-    color: colors.white,
+    color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 11.5,
+    fontSize: 12,
   },
   identityCard: {
-    borderRadius: 28,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 92, 138, 0.16)',
+    borderColor: colors.borderStrong,
     padding: 20,
     overflow: 'hidden',
-    marginBottom: 10,
+    marginBottom: 12,
+    backgroundColor: colors.surface,
+    ...glow.card,
   },
   identityTop: {
     flexDirection: 'row',
@@ -391,9 +446,9 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: colors.rose,
+    backgroundColor: colors.primary,
     borderWidth: 2,
-    borderColor: colors.white,
+    borderColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -407,7 +462,7 @@ const styles = StyleSheet.create({
   profileMeta: {
     color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 17,
   },
   visiblePill: {
@@ -417,11 +472,11 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 3,
     borderWidth: 1,
-    borderColor: 'rgba(47, 157, 108, 0.18)',
+    borderColor: colors.successSoft,
     borderRadius: radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 5,
-    backgroundColor: 'rgba(47, 157, 108, 0.06)',
+    backgroundColor: colors.successSoft,
   },
   visibleDot: {
     width: 5,
@@ -430,13 +485,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.success,
   },
   visibleLabel: {
-    color: colors.tealDeep,
+    color: colors.success,
     fontFamily: fonts.bodyMedium,
-    fontSize: 9,
+    fontSize: 11,
   },
   identityRule: {
     height: 1,
-    backgroundColor: 'rgba(18, 46, 55, 0.07)',
+    backgroundColor: colors.border,
     marginTop: 17,
     marginBottom: 13,
   },
@@ -446,43 +501,86 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   identityFootText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.6,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     flex: 1,
   },
   statsStrip: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingVertical: 12,
+    alignItems: 'stretch',
+    gap: 8,
     marginBottom: 25,
   },
   stat: {
     flex: 1,
     alignItems: 'center',
     gap: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 4,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   statValue: {
-    color: colors.text,
+    color: colors.primaryBright,
     fontFamily: fonts.displaySemi,
-    fontSize: 22,
+    fontSize: 23,
+    lineHeight: 27,
   },
   statLabel: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
-    fontSize: 8.8,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 11,
+    letterSpacing: 0.1,
   },
-  statDivider: {
-    width: 1,
-    height: 25,
-    backgroundColor: colors.border,
+  codeCard: {
+    alignItems: 'center',
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    gap: 10,
+    marginBottom: 25,
+  },
+  codeIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  codeValue: {
+    color: colors.text,
+    fontFamily: fonts.bodySemi,
+    fontSize: 14,
+    letterSpacing: 1,
+    textAlign: 'center',
+  },
+  codeHint: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+    maxWidth: 300,
+  },
+  codeActions: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    gap: 8,
+    marginTop: 2,
+  },
+  codeButton: {
+    flex: 1,
+    paddingHorizontal: 10,
   },
   linkCard: {
     flexDirection: 'row',
@@ -499,7 +597,7 @@ const styles = StyleSheet.create({
     width: 41,
     height: 41,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 92, 138, 0.1)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -510,10 +608,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   linkText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
   },
   privacyNote: {
     flexDirection: 'row',
@@ -528,7 +626,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 13,
-    backgroundColor: 'rgba(47, 157, 108, 0.08)',
+    backgroundColor: colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -536,16 +634,16 @@ const styles = StyleSheet.create({
   privacyTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 12.5,
+    fontSize: 13,
   },
   privacyText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 11.2,
+    fontSize: 12,
     lineHeight: 17,
   },
   editCard: {
-    borderRadius: 26,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -569,7 +667,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 92, 138, 0.08)',
+    backgroundColor: colors.primaryFaint,
   },
   photoAdd: {
     position: 'absolute',
@@ -578,7 +676,7 @@ const styles = StyleSheet.create({
     width: 23,
     height: 23,
     borderRadius: 12,
-    backgroundColor: colors.rose,
+    backgroundColor: colors.primary,
     borderWidth: 2,
     borderColor: colors.surface,
     alignItems: 'center',
@@ -592,16 +690,20 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   editPhotoHint: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.8,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  removeButton: {
+    alignSelf: 'flex-start',
+    minHeight: 48,
+    justifyContent: 'center',
   },
   removeLabel: {
-    color: colors.roseBright,
+    color: colors.primaryBright,
     fontFamily: fonts.bodySemi,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
   },
   divider: {
     height: 1,
@@ -609,10 +711,10 @@ const styles = StyleSheet.create({
   },
   nameField: { gap: 4 },
   label: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.bodySemi,
-    fontSize: 9.8,
-    letterSpacing: 1.5,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   input: {
     color: colors.text,
@@ -623,10 +725,10 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   inputHint: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 17,
   },
   error: {
     color: colors.danger,
@@ -635,10 +737,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   saveHint: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
   },
   pressed: { opacity: 0.82 },

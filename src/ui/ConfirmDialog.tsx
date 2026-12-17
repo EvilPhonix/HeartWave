@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/ui/components';
-import { colors, fonts, radius } from '@/ui/theme';
+import { colors, fonts, glow, radius } from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -21,7 +21,7 @@ interface ConfirmDialogProps {
 
 /**
  * A small in-app confirmation card. Unlike Alert.alert this also works in the
- * web preview, and it keeps the app's warm paper-and-rose visual language.
+ * web preview, and follows the warm paper / coral HeartWave design system.
  */
 export function ConfirmDialog({
   visible,
@@ -54,7 +54,7 @@ export function ConfirmDialog({
             <Ionicons
               name={icon}
               size={24}
-              color={tone === 'danger' ? colors.danger : colors.roseBright}
+              color={tone === 'danger' ? colors.danger : colors.primaryBright}
             />
           </View>
 
@@ -87,7 +87,7 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(18, 46, 55, 0.42)',
+    backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -95,32 +95,27 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 380,
-    borderRadius: 30,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
-    backgroundColor: colors.background,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 24,
     paddingTop: 25,
     paddingBottom: 21,
     alignItems: 'center',
-    shadowColor: '#123E47',
-    shadowOpacity: 0.22,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 18 },
-    elevation: 16,
+    ...glow.sheet,
   },
   icon: {
     width: 54,
     height: 54,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 92, 138, 0.1)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
-    transform: [{ rotate: '-4deg' }],
   },
   iconDanger: {
-    backgroundColor: 'rgba(211, 69, 92, 0.09)',
+    backgroundColor: colors.dangerSoft,
   },
   title: {
     color: colors.text,
@@ -133,7 +128,7 @@ const styles = StyleSheet.create({
   message: {
     color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 21,
     textAlign: 'center',
     marginTop: 8,

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="heart" x1="330" y1="300" x2="694" y2="724" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E25684"/>
+      <stop offset="0.48" stop-color="#C2255C"/>
+      <stop offset="1" stop-color="#8F1740"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="236" y1="505" x2="788" y2="505" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF9F7"/>
+      <stop offset="1" stop-color="#FFE2DA"/>
+    </linearGradient>
+    <filter id="heartGlow" x="-55%" y="-55%" width="210%" height="210%">
+      <feGaussianBlur stdDeviation="44"/>
+    </filter>
+  </defs>
+
+  <g transform="translate(512 512) scale(1.08) translate(-512 -512)">
+    <path d="M512 724C488 700 328 590 290 486C256 392 304 304 396 294C452 288 494 324 512 368C530 324 572 288 628 294C720 304 768 392 734 486C696 590 536 700 512 724Z" fill="#9C1B49" opacity="0.32" filter="url(#heartGlow)"/>
+    <path d="M512 724C488 700 328 590 290 486C256 392 304 304 396 294C452 288 494 324 512 368C530 324 572 288 628 294C720 304 768 392 734 486C696 590 536 700 512 724Z" fill="url(#heart)"/>
+    <path d="M236 505H372L404 472L442 548L482 398L530 616L568 462L602 505H788" fill="none" stroke="url(#pulse)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

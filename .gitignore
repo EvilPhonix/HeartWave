@@ -14,12 +14,12 @@ expo-env.d.ts
 *.orig.*
 *.jks
 *.keystore
-local.properties
-*.aab
 *.p8
 *.p12
 *.key
 *.mobileprovision
+release-signing.properties
+credentials/
 
 # Metro
 .metro-health-check*
@@ -36,6 +36,7 @@ yarn-error.*
 # local env files
 .env*
 .env*.local
+local.properties
 
 # typescript
 *.tsbuildinfo
@@ -46,4 +47,11 @@ yarn-error.*
 
 # build artifacts (share via GitHub Releases, not commits)
 *.apk
+*.aab
+*.zip
 /LoveAlarm marketing.zip
+marketing/ad/build/
+marketing/ad/__pycache__/
+modules/*/android/build/
+**/__pycache__/
+*.py[cod]

@@ -6,7 +6,7 @@ import { useStoreHydrated } from '@/hooks/useStoreHydrated';
 import { useAppStore } from '@/store/appStore';
 
 /**
- * Without pocket mode the radio work only runs while LoveAlarm is visible. With
+ * Without pocket mode the radio work only runs while HeartWave is visible. With
  * it on (Android), a foreground service owned by the app keeps the process, the
  * advertisement, the GATT server and the scan alive even after the app is closed.
  */
@@ -15,10 +15,15 @@ export function useBleLifecycle(): void {
   const profileId = useAppStore((state) => state.profile?.userId ?? null);
   const demoMode = useAppStore((state) => state.settings.demoMode);
   const backgroundAlerts = useAppStore((state) => state.settings.backgroundAlerts);
+  const discoveryPaused = useAppStore((state) => state.settings.discoveryPaused);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
 
   const pocketEnabled =
-    backgroundAlerts && Platform.OS === 'android' && Boolean(profileId) && !demoMode;
+    backgroundAlerts &&
+    Platform.OS === 'android' &&
+    Boolean(profileId) &&
+    !demoMode &&
+    !discoveryPaused;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -34,7 +39,7 @@ export function useBleLifecycle(): void {
 
     setPocketMode(pocketEnabled);
 
-    if (!profileId || demoMode) {
+    if (!profileId || demoMode || discoveryPaused) {
       void stopBle();
       return;
     }
@@ -47,5 +52,5 @@ export function useBleLifecycle(): void {
     void startBle().catch(() => {
       // startBle already publishes a user-facing status; no unhandled rejection.
     });
-  }, [appActive, demoMode, hydrated, pocketEnabled, profileId]);
+  }, [appActive, demoMode, discoveryPaused, hydrated, pocketEnabled, profileId]);
 }

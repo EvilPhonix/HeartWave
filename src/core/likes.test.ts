@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_ALARM_GAP_MS,
   RE_ENTRY_GAP_MS,
+  defaultQuietRange,
+  formatMinuteOfDay,
   isMutual,
   isPeerNearby,
+  isQuietHours,
+  isQuietHoursAtMinute,
   shouldRing,
+  stepMinuteOfDay,
 } from '@/core/likes';
-import type { IncomingLike, OutgoingLike } from '@/core/types';
+import type { IncomingLike, OutgoingLike, QuietHoursRange } from '@/core/types';
 
 const like: OutgoingLike = {
   userId: 'peer-1',
@@ -76,5 +81,56 @@ describe('ring policy', () => {
       lastAlarmAt: 10_000,
     });
     expect(shouldRing(previous, 10_000 + RE_ENTRY_GAP_MS)).toBe(true);
+  });
+});
+
+describe('quiet hours ring policy', () => {
+  const quiet: QuietHoursRange = {
+    quietHoursEnabled: true,
+    quietStart: 23 * 60,
+    quietEnd: 7 * 60,
+  };
+
+  function at(hour: number, minute = 0): number {
+    return new Date(2026, 0, 15, hour, minute, 0, 0).getTime();
+  }
+
+  it('defaults to 11:00 PM through 7:00 AM', () => {
+    expect(defaultQuietRange()).toEqual({
+      quietHoursEnabled: true,
+      quietStart: 1380,
+      quietEnd: 420,
+    });
+  });
+
+  it('treats a window crossing midnight as quiet at both ends', () => {
+    expect(isQuietHoursAtMinute(22 * 60 + 59, 23 * 60, 7 * 60)).toBe(false);
+    expect(isQuietHoursAtMinute(23 * 60, 23 * 60, 7 * 60)).toBe(true);
+    expect(isQuietHoursAtMinute(0, 23 * 60, 7 * 60)).toBe(true);
+    expect(isQuietHoursAtMinute(6 * 60 + 59, 23 * 60, 7 * 60)).toBe(true);
+    expect(isQuietHoursAtMinute(7 * 60, 23 * 60, 7 * 60)).toBe(false);
+  });
+
+  it('supports daytime windows and treats equal bounds as off', () => {
+    expect(isQuietHoursAtMinute(13 * 60, 12 * 60, 14 * 60)).toBe(true);
+    expect(isQuietHoursAtMinute(15 * 60, 12 * 60, 14 * 60)).toBe(false);
+    expect(isQuietHoursAtMinute(13 * 60, 12 * 60, 12 * 60)).toBe(false);
+  });
+
+  it('stays silent by timestamp only while enabled', () => {
+    expect(isQuietHours(at(23, 30), quiet)).toBe(true);
+    expect(isQuietHours(at(6, 59), quiet)).toBe(true);
+    expect(isQuietHours(at(7, 0), quiet)).toBe(false);
+    expect(isQuietHours(at(12, 0), quiet)).toBe(false);
+    expect(isQuietHours(at(23, 30), { ...quiet, quietHoursEnabled: false })).toBe(false);
+  });
+
+  it('formats and steps minutes around the clock', () => {
+    expect(formatMinuteOfDay(0)).toBe('12:00 AM');
+    expect(formatMinuteOfDay(12 * 60)).toBe('12:00 PM');
+    expect(formatMinuteOfDay(23 * 60)).toBe('11:00 PM');
+    expect(formatMinuteOfDay(7 * 60 + 30)).toBe('7:30 AM');
+    expect(stepMinuteOfDay(23 * 60, 60)).toBe(0);
+    expect(stepMinuteOfDay(0, -30)).toBe(1410);
   });
 });

@@ -1,8 +1,8 @@
-# LoveAlarm - Features and Test Summary
+# HeartWave - Features and Test Summary
 
 ## Application Overview
 
-LoveAlarm is an Expo/React Native mobile application that enables **offline, proximity-based matching** using Bluetooth LE. There are no accounts, no cloud backend, and all data stays local on the user's phone.
+HeartWave is an Expo/React Native mobile application that enables **offline, proximity-based matching** using Bluetooth LE. There are no accounts, no cloud backend, and all data stays local on the user's phone.
 
 The app navigates using **Expo Router** with these screens:
 
@@ -11,7 +11,7 @@ The app navigates using **Expo Router** with these screens:
 | **Onboarding** | `/onboarding` | Enter name and optional profile photo; first-time setup |
 | **Index/Loading** | `/` | Splash screen while store hydrates from AsyncStorage |
 | **Nearby** | `/nearby` | Main screen: Bluetooth discovery, nearby hearts, status chip |
-| **Likes** | `/likes` | Secret incoming likes; reveals mutual matches |
+| **Admirers** | `/admirers` | Masked incoming likes; mutual matches revealed |
 | **Manage Likes** | `/manage-likes` | View all incoming likes, unlike/match management |
 | **Profile** | `/profile` | Edit profile name and photo; view stats |
 | **Settings** | `/settings` | Bluetooth status, alerts, demo mode, privacy, erase data |
@@ -21,7 +21,7 @@ The app navigates using **Expo Router** with these screens:
 ### 1. Bluetooth LE Discovery & Communication
 - Uses **expo-ble-kit** for scanning, advertising, and GATT-based communication
 - Custom protocol over BLE (hello/like/profile messages, profile chunk framing)
-- Advertises as "LoveAlarm" with a custom UUID service
+- Advertises as "HeartWave" with a custom UUID service
 - Reads peer identity & profile via GATT reads/notifications
 - Sends hello, like, and profile_request messages to nearby devices
 
@@ -48,35 +48,39 @@ The app navigates using **Expo Router** with these screens:
 ### 5. Privacy & Data Policy
 - **No accounts, no cloud** — all profile and like data stored locally
 - Bluetooth uses signal strength as a rough distance hint; no GPS requested
-- The Likes screen masks one-sided likes until they match; the profile (name +
+- The Admirers screen masks one-sided likes until they match; the profile (name +
   photo) is still exchanged over Bluetooth with nearby phones, unencrypted
 - "Erase this phone" resets profile, likes, matches, and nearby history
 
 ### 6. Alerts & Haptics
-- **Alarm sound**: Plays the LoveAlarm chime once when a nearby like is detected; on Android the native background module plays it, so it works with the app closed
+- **Alarm sound**: Plays the official soft 3-second HeartWave chime once when a nearby like is detected; on Android the native background module plays it, so it works with the app closed
 - **Vibration**: Short waveform pattern from the native module (or `expo-haptics` in the foreground fallback)
-- **Visual**: The big heart on Nearby bursts in place and the like count updates
+- **Visual**: On Nearby the big heart bursts in place, the line under it updates ("X people nearby like you"), and a short note slides in; no full-screen alert. The other counts (nearby people, matches, liked) live in Profile and Admirers.
+- Official chime master `assets/sounds/heartwave_alarm_source.wav` (3.00 s, 48 kHz, 16-bit PCM stereo, 576,078 bytes) encoded by `python scripts/build-alarm.py` to a 192 kbps stereo MP3 (72,576 bytes, 3.00 s source, decoded peak 0.768, no clipped samples); both `assets/sounds/heartwave_alarm.mp3` and the Android raw mirror are identical. Android notification channels use the `heartwave-alarm-v3` / `-quiet-v3` / `-silent-v3` ids; older v1/v2 channels are deleted on upgrade.
 - **Preview**: Button in Settings to preview the alarm sound/haptic
 - Haptics via `expo-haptics` for selection and notification feedback
 
 ### 7. User Interface
-- **Gradient-based theme**: cyan-to-blush hero gradient, rose accent, soft typography
-- **Fingerprint heart** animation on Nearby screen
-- **Heart seal** component (line-art decorative element)
+- **Blush-and-rose theme**: blush-to-cream surfaces (`#FFF6F2`), white cards, plum ink text, deep rose accents (`#C2255C`), amber highlights, Playfair Display headlines over Manrope body copy, and soft rose-tinted shadows. Short sentence-case kickers instead of all-caps.
+- **Fingerprint heart** animation on Nearby screen, with heartbeat pulse, arrival burst and small side-hearts
+- **Borderless rose radar wash** with heart-shaped blips; mutual blips get a rose halo
+- **QR sharing** on Share a heart: show your HeartWave code as a scannable QR or copy it
+- **Heart seal** component (decorative heart mark / avatar fallback)
 - **Avatar** components with rounded edges, optional ring for mutual matches, masked initials for secret likes
-- **Sheet/modal** UI for side drawers (Nearby sheet, Likes screen, Profile edit)
+- **Sheet/modal** UI for side drawers (Nearby sheet, Manage likes modal, Profile edit)
 - **Status chip** showing Bluetooth phase (active, starting, needs-permission, bluetooth-off, unsupported, error)
+- Launcher, adaptive, splash, notification and favicon icons redrawn in blush/rose and regenerated with `npm run build:icons`
 
 ### 8. Navigation
 - **Expo Router** file-based navigation with `src/app/` routes
-- Tab navigator with 5 tabs: Nearby, Likes, Profile, Settings
-- Bottom tab bar with badges (incoming like count)
-- Modal sheets for side interactions (manage likes, profile editing)
+- Tab navigator with 4 tabs: Nearby, Admirers, Profile, Settings
+- Bottom tab bar with a blush pill for the focused tab and a rose dot for unseen incoming likes
+- Modal sheets for side interactions (Manage likes, Add a crush, Profile editing)
 
 ## Test Results
 
-- **Vitest test suite**: 41/41 tests pass across 7 test files
-- **Native module check**: `npm run check:native` — autolinking, foreground-service manifest, native ring bridge and Kotlin/JS names (15 checks, 18 with `--apk`)
+- **Vitest test suite**: 91/91 tests pass across 10 test files
+- **Native module check**: `npm run check:native` — autolinking, foreground-service manifest, native ring bridge and Kotlin/JS names (14 checks, 18 with `--apk`)
 - **Typecheck** (`tsc --noEmit`): No errors
 - **Lint** (`expo lint`): No errors
 
@@ -104,8 +108,8 @@ Key test coverage:
 - **Haptics**: expo-haptics
 - **Photo picker & manipulation**: expo-image-picker, expo-image-manipulator
 - **Vector icons**: expo-vector-icons (Ionicons)
-- **Fonts**: DM Sans (Google Fonts)
-- **Testing**: Vitest (node environment), 41 tests in 7 files, plus `npm run check:native` for the Android foreground service and native ring bridge
+- **Fonts**: Playfair Display (600/700/700 italic) for wordmarks, titles and headlines, plus Manrope (400/500/600/700) for body and controls, via `@expo-google-fonts/playfair-display` and `@expo-google-fonts/manrope`
+- **Testing**: Vitest (node environment), 91 tests in 10 files, plus `npm run check:native` for the Android foreground service and native ring bridge
 
 ## Areas Not Covered (MVP scope)
 
@@ -117,4 +121,4 @@ Key test coverage:
 - Expo Go cannot run the BLE module; a development build is required
 - Camera roll integration beyond photo selection for profile
 - Over-the-air updates via EAS Update
-- Store signing: the shipped APK is debug-signed for sideloading
+- Store signing: the official release APK is signed with the HeartWave release keystore (not the Android debug key); the earlier LoveAlarm beta APKs were debug-signed

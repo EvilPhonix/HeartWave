@@ -4,6 +4,7 @@ import {
   BleManager,
   normalizeUUID,
   type Advertisement,
+  type BlePermissions,
   type BleState,
   type GattServer,
   type Peripheral,
@@ -17,13 +18,14 @@ import {
   startBackgroundService,
   stopBackgroundService,
 } from '@/background/backgroundService';
-import { aliasFor } from '@/core/ids';
+import { aliasForToken } from '@/core/ids';
 import {
   MAX_PROFILE_BYTES,
   PROFILE_CHUNK_PAYLOAD,
   ProfileReassembler,
   buildProfileFrames,
   encodeWireMessage,
+  firstName,
   makeIdentityResponse,
   makeProfilePayload,
   makeTextOnlyProfilePayload,
@@ -34,7 +36,12 @@ import {
   type IdentityResponse,
   type WireMessage,
 } from '@/core/protocol';
-import type { BlePhase, BleRuntimeStatus } from '@/core/types';
+import { SlidingWindowRateLimiter } from '@/core/rateLimit';
+import {
+  currentRotatingToken,
+  isAcceptedRotatingToken,
+} from '@/core/tokens';
+import type { BlePhase, BleRuntimeStatus, ProfileScope } from '@/core/types';
 import { useAppStore } from '@/store/appStore';
 
 export const LOVE_SERVICE_UUID = normalizeUUID('f0e1d2c3-b4a5-4678-9abc-def012340001');
@@ -52,10 +59,19 @@ const DISCOVERY_TTL_MS = 30_000;
 
 interface CentralState {
   senderId: string;
-  senderAlias: string;
   chunkSize: number;
   lastSeenAt: number;
 }
+
+/** Inbound messages one connected central may send in a sliding window. */
+const INBOUND_MESSAGE_LIMIT = 30;
+const INBOUND_MESSAGE_WINDOW_MS = 10_000;
+/** Profile requests are heavier (chunked notifications), so limit separately. */
+const PROFILE_REQUEST_LIMIT = 3;
+const PROFILE_REQUEST_WINDOW_MS = 30_000;
+/** Identity reads are cheap, but still rate-limited per central. */
+const IDENTITY_READ_LIMIT = 20;
+const IDENTITY_READ_WINDOW_MS = 10_000;
 
 let desiredRunning = false;
 /** True once scanning, advertising, and the GATT server are actually up. */
@@ -91,6 +107,18 @@ const syncQueue: string[] = [];
 const inFlight = new Set<string>();
 const knownCentrals = new Map<string, CentralState>();
 const profileSendQueues = new Map<string, Promise<void>>();
+const inboundMessageLimiter = new SlidingWindowRateLimiter({
+  limit: INBOUND_MESSAGE_LIMIT,
+  windowMs: INBOUND_MESSAGE_WINDOW_MS,
+});
+const profileRequestLimiter = new SlidingWindowRateLimiter({
+  limit: PROFILE_REQUEST_LIMIT,
+  windowMs: PROFILE_REQUEST_WINDOW_MS,
+});
+const identityReadLimiter = new SlidingWindowRateLimiter({
+  limit: IDENTITY_READ_LIMIT,
+  windowMs: IDENTITY_READ_WINDOW_MS,
+});
 let activeWorkers = 0;
 let profileMessageId = 1;
 
@@ -158,9 +186,29 @@ async function sendProfileTo(centralId: string): Promise<void> {
         return;
       }
 
-      let payload = makeProfilePayload(profile, profile.photoBase64, profile.photoMime);
+      // Re-check the gate at send time: state can change while this queued
+      // notification is waiting, and a blocked or unmatched Crush-mode peer must
+      // never receive a name or photo.
+      const senderId = knownCentrals.get(centralId)?.senderId;
+      if (!senderId || state.blocked[senderId]) {
+        return;
+      }
+      const mutual =
+        Boolean(state.likes[senderId]) && Boolean(state.received[senderId]?.active);
+      const scope: ProfileScope | null = mutual
+        ? 'full'
+        : state.settings.mode === 'open'
+          ? 'card'
+          : null;
+      if (!scope) {
+        return;
+      }
+
+      let payload = makeProfilePayload(profile, profile.photoBase64, profile.photoMime, {
+        scope,
+      });
       if (payload.length > MAX_PROFILE_BYTES) {
-        payload = makeTextOnlyProfilePayload(profile);
+        payload = makeTextOnlyProfilePayload(profile, { scope });
       }
       if (payload.length > MAX_PROFILE_BYTES) {
         return;
@@ -195,25 +243,29 @@ async function handleWireMessage(
 ): Promise<void> {
   const state = useAppStore.getState();
   const profile = state.profile;
-  if (!profile || message.senderId === profile.userId) {
+  if (
+    !profile ||
+    message.senderId === profile.userId ||
+    state.blocked[message.senderId]
+  ) {
     return;
   }
+  const now = Date.now();
 
   if (message.type === 'hello') {
     knownCentrals.set(centralId, {
       senderId: message.senderId,
-      senderAlias: message.senderAlias,
       chunkSize: message.chunkSize,
-      lastSeenAt: Date.now(),
+      lastSeenAt: now,
     });
     state.receivePeer({
       userId: message.senderId,
-      alias: message.senderAlias,
-      displayName: message.senderName,
+      alias: aliasForToken(message.senderToken),
+      displayName: null,
       photoBase64: null,
       photoMime: null,
       profileUpdatedAt: message.profileVersion,
-      lastSeenAt: Date.now(),
+      lastSeenAt: now,
       rssi: null,
       profileComplete: false,
     });
@@ -221,33 +273,50 @@ async function handleWireMessage(
   }
 
   if (message.type === 'like') {
-    if (message.targetId !== profile.userId) {
+    // Likes must echo one of our current rotating tokens, so an old captured
+    // like cannot be replayed indefinitely.
+    const secret = state.ensureTokenSecret();
+    if (!(await isAcceptedRotatingToken(secret, message.targetToken, now))) {
       return;
     }
     state.receiveLike({
       senderId: message.senderId,
-      senderAlias: message.senderAlias,
+      senderAlias: aliasForToken(message.senderToken),
       active: message.active,
       updatedAt: message.at,
-      seenAt: Date.now(),
+      seenAt: now,
     });
     return;
   }
 
   if (message.type === 'profile_request') {
+    const secret = state.ensureTokenSecret();
+    if (!(await isAcceptedRotatingToken(secret, message.targetToken, now))) {
+      return;
+    }
+    profileRequestLimiter.prune(now);
+    if (!profileRequestLimiter.allow(centralId, now)) {
+      return;
+    }
     const current = knownCentrals.get(centralId);
     knownCentrals.set(centralId, {
       senderId: message.senderId,
-      senderAlias: message.senderAlias,
       chunkSize: current?.chunkSize ?? PROFILE_CHUNK_PAYLOAD,
-      lastSeenAt: Date.now(),
+      lastSeenAt: now,
     });
+    const latest = useAppStore.getState();
+    if (latest.blocked[message.senderId]) {
+      return;
+    }
+    // Crush mode keeps name and photo on the phone until both people match.
+    // Open mode deliberately shares a first-name-and-photo discovery card.
+    // sendProfileTo re-checks this gate when the queued notification runs.
     await sendProfileTo(centralId);
   }
 }
 
 function registerGattServer(gattServer: GattServer): void {
-  gattServer.onReadRequest(({ characteristic, centralId }) => {
+  gattServer.onReadRequest(async ({ characteristic, centralId }) => {
     if (characteristic !== IDENTITY_UUID) {
       throw new BleError(BleErrorCode.READ_NOT_PERMITTED, 'This attribute is not readable');
     }
@@ -258,17 +327,47 @@ function registerGattServer(gattServer: GattServer): void {
       throw new BleError(BleErrorCode.READ_NOT_PERMITTED, 'No profile is available');
     }
 
-    // Tailor the answer to the reader: only reveal whether we like them, not
-    // everyone we have ever liked. The hello write is processed before the
-    // read, so the central is normally known by now.
+    // A central identifies itself with hello before reading. Requiring that
+    // lets a blocked sender be refused instead of handing out even a token.
     const reader = knownCentrals.get(centralId);
-    const likesYou = reader ? Boolean(state.likes[reader.senderId]) : false;
-    return makeIdentityResponse(profile, aliasFor(profile.userId), likesYou);
+    if (!reader) {
+      throw new BleError(BleErrorCode.READ_NOT_PERMITTED, 'Identify before reading');
+    }
+    if (state.blocked[reader.senderId]) {
+      throw new BleError(BleErrorCode.READ_NOT_PERMITTED, 'This phone is unavailable');
+    }
+
+    const now = Date.now();
+    identityReadLimiter.prune(now);
+    if (!identityReadLimiter.allow(centralId, now)) {
+      throw new BleError(BleErrorCode.READ_NOT_PERMITTED, 'Too many identity reads');
+    }
+
+    // The identity carries no display name or photo in Crush mode: only a
+    // rotating token/alias, the public contact id, and a tailored likesYou flag.
+    const secret = state.ensureTokenSecret();
+    const rotating = await currentRotatingToken(secret, now);
+    const likesYou = Boolean(state.likes[reader.senderId]);
+    const mode = state.settings.mode;
+    return makeIdentityResponse({
+      profile,
+      token: rotating.token,
+      alias: rotating.alias,
+      likesYou,
+      mode,
+      cardName: mode === 'open' ? firstName(profile.displayName) : undefined,
+    });
   });
 
   gattServer.onWriteRequest(async ({ characteristic, value, centralId }) => {
     if (characteristic !== INBOX_UUID) {
       throw new BleError(BleErrorCode.WRITE_NOT_PERMITTED, 'This attribute is not writable');
+    }
+
+    const now = Date.now();
+    inboundMessageLimiter.prune(now);
+    if (!inboundMessageLimiter.allow(centralId, now)) {
+      return;
     }
 
     const message = parseWireMessage(value);
@@ -308,7 +407,7 @@ function ensureBackgroundService(): void {
   } else {
     backgroundServiceActive = false;
     if (__DEV__) {
-      console.warn('[LoveAlarm] keep-alive foreground service could not start');
+      console.warn('[HeartWave] keep-alive foreground service could not start');
     }
   }
 }
@@ -372,7 +471,7 @@ function pumpQueue(): void {
         failedAttempts.add(id);
         if (__DEV__) {
           const bleError = BleError.fromNative(error);
-          console.warn(`[LoveAlarm] sync ${id} failed: ${bleError.code} ${bleError.message}`);
+          console.warn(`[HeartWave] sync ${id} failed: ${bleError.code} ${bleError.message}`);
         }
       })
       .finally(() => {
@@ -393,7 +492,17 @@ function receivePeerProfile(
     return false;
   }
 
-  useAppStore.getState().receivePeer({
+  const state = useAppStore.getState();
+  const mutual =
+    Boolean(state.likes[peerProfile.userId]) &&
+    Boolean(state.received[peerProfile.userId]?.active);
+  // A non-mutual peer may only ever supply an Open-mode discovery card. Even a
+  // modified app cannot push a full name/photo before both people matched.
+  if (!mutual && !peerProfile.card) {
+    return false;
+  }
+
+  state.receivePeer({
     userId: peerProfile.userId,
     alias: peerIdentity.alias,
     displayName: peerProfile.displayName,
@@ -403,6 +512,7 @@ function receivePeerProfile(
     lastSeenAt: Date.now(),
     rssi,
     profileComplete: true,
+    profileScope: peerProfile.card ? 'card' : 'full',
   });
   return true;
 }
@@ -438,21 +548,21 @@ async function syncPeer(peripheralId: string): Promise<void> {
     if (!introProfile) {
       return;
     }
-    const introAlias = aliasFor(introProfile.userId);
+    const secret = introState.ensureTokenSecret();
     const now = Date.now();
+    const ownToken = (await currentRotatingToken(secret, now)).token;
 
     // Say hello before reading: the peer's read handler then knows who is
     // asking and can answer with a targeted "likesYou" instead of a list of
-    // everyone it has liked.
+    // everyone it has liked. The rotating token replaces a broadcast name.
     await peripheral.write(
       LOVE_SERVICE_UUID,
       INBOX_UUID,
       encodeWireMessage({
-        v: 1,
+        v: 2,
         type: 'hello',
         senderId: introProfile.userId,
-        senderAlias: introAlias,
-        senderName: introProfile.displayName,
+        senderToken: ownToken,
         profileVersion: introProfile.updatedAt,
         chunkSize: profileChunkSizeForMtu(peripheral.mtu),
         at: now,
@@ -467,20 +577,18 @@ async function syncPeer(peripheralId: string): Promise<void> {
     }
 
     const current = useAppStore.getState();
-    if (!current.profile || peerIdentity.userId === current.profile.userId) {
+    if (
+      !current.profile ||
+      peerIdentity.userId === current.profile.userId ||
+      current.blocked[peerIdentity.userId]
+    ) {
       return;
     }
-
-    const knownPeer = current.peers[peerIdentity.userId];
-    const needsProfile =
-      !knownPeer ||
-      !knownPeer.profileComplete ||
-      knownPeer.profileUpdatedAt !== peerIdentity.profileVersion;
 
     current.receivePeer({
       userId: peerIdentity.userId,
       alias: peerIdentity.alias,
-      displayName: peerIdentity.displayName,
+      displayName: peerIdentity.cardName ?? null,
       photoBase64: null,
       photoMime: null,
       profileUpdatedAt: peerIdentity.profileVersion,
@@ -497,12 +605,25 @@ async function syncPeer(peripheralId: string): Promise<void> {
       seenAt: Date.now(),
     });
 
-    // Profiles carry the name and photo, which only the screen needs. In a
-    // pocket the app is backgrounded and React Native pauses JS timers, so the
-    // profile wait below would never finish and two such workers would wedge
-    // the sync queue, stopping like detection entirely. In that case skip the
-    // optional profile exchange; the identity read above already delivered the
-    // like state.
+    const afterIdentity = useAppStore.getState();
+    const mutualNow =
+      Boolean(afterIdentity.likes[peerIdentity.userId]) && peerIdentity.likesYou;
+    const canRequestProfile = peerIdentity.mode === 'open' || mutualNow;
+    const neededScope: ProfileScope = mutualNow ? 'full' : 'card';
+    const knownPeer = afterIdentity.peers[peerIdentity.userId];
+    const needsProfile =
+      canRequestProfile &&
+      (!knownPeer ||
+        !knownPeer.profileComplete ||
+        knownPeer.profileUpdatedAt !== peerIdentity.profileVersion ||
+        (neededScope === 'full' && knownPeer.profileScope !== 'full'));
+
+    // Profiles carry the name and photo, which only the screen needs, and in
+    // Crush mode they are only sent after a mutual like. In a pocket the app is
+    // backgrounded and React Native pauses JS timers, so the profile wait below
+    // would never finish and two such workers would wedge the sync queue,
+    // stopping like detection entirely. In that case skip the optional profile
+    // exchange; the identity read above already delivered the like state.
     const appActive = AppState.currentState === 'active';
     if (needsProfile && appActive) {
       const reassembler = new ProfileReassembler();
@@ -533,16 +654,17 @@ async function syncPeer(peripheralId: string): Promise<void> {
     }
 
     // Repeat the directed like after reading too, so a race with the hello
-    // write can never hide a mutual like.
+    // write can never hide a mutual like. The target echoes the peer's current
+    // rotating token, so stale likes cannot be replayed.
     await peripheral.write(
       LOVE_SERVICE_UUID,
       INBOX_UUID,
       encodeWireMessage({
-        v: 1,
+        v: 2,
         type: 'like',
         senderId: latestProfile.userId,
-        senderAlias: introAlias,
-        targetId: peerIdentity.userId,
+        senderToken: ownToken,
+        targetToken: peerIdentity.token,
         active: Boolean(latest.likes[peerIdentity.userId]),
         at: Date.now(),
       })
@@ -553,10 +675,11 @@ async function syncPeer(peripheralId: string): Promise<void> {
         LOVE_SERVICE_UUID,
         INBOX_UUID,
         encodeWireMessage({
-          v: 1,
+          v: 2,
           type: 'profile_request',
           senderId: latestProfile.userId,
-          senderAlias: introAlias,
+          senderToken: ownToken,
+          targetToken: peerIdentity.token,
           at: Date.now(),
         })
       );
@@ -635,7 +758,7 @@ async function performStart(): Promise<void> {
       phase: 'unsupported',
       scanning: false,
       advertising: false,
-      error: 'Nearby discovery needs the LoveAlarm Android app. Demo mode still works.',
+      error: 'Nearby discovery needs the HeartWave Android app. Demo mode still works.',
     });
     return;
   }
@@ -748,7 +871,8 @@ async function performStart(): Promise<void> {
 
     const runningAdvertisement = await BleManager.startAdvertising(
       {
-        localName: 'LoveAlarm',
+        // Only the HeartWave service UUID is advertised. A localName would make
+        // Android broadcast the phone's own Bluetooth name, which is a privacy leak.
         serviceUUIDs: [LOVE_SERVICE_UUID],
       },
       {
@@ -837,10 +961,61 @@ async function cleanupResources(): Promise<void> {
   failedAttempts.clear();
   knownCentrals.clear();
   profileSendQueues.clear();
+  inboundMessageLimiter.reset();
+  profileRequestLimiter.reset();
+  identityReadLimiter.reset();
   radioNeedsRestart = false;
 }
 
+export type NearbyPermissionState = 'granted' | 'missing' | 'blocked' | 'unsupported';
+
+function summarizeBlePermissions(permissions: BlePermissions): NearbyPermissionState {
+  if (
+    permissions.scan === 'granted' &&
+    permissions.connect === 'granted' &&
+    permissions.advertise === 'granted'
+  ) {
+    return 'granted';
+  }
+  // If the OS will not show the prompt again, the person has to use Settings.
+  return permissions.canAskAgain ? 'missing' : 'blocked';
+}
+
+/** Reads the BLE permission state without showing a prompt. */
+export async function getNearbyPermissionState(): Promise<NearbyPermissionState> {
+  if (Platform.OS === 'web') {
+    return 'unsupported';
+  }
+  try {
+    return summarizeBlePermissions(await BleManager.getPermissionsAsync());
+  } catch {
+    return 'blocked';
+  }
+}
+
+/** Asks for Bluetooth scan/connect/advertise permission from a user action. */
+export async function requestNearbyPermissions(): Promise<NearbyPermissionState> {
+  if (Platform.OS === 'web') {
+    return 'unsupported';
+  }
+  try {
+    return summarizeBlePermissions(
+      await BleManager.requestPermissionsAsync({
+        scan: true,
+        connect: true,
+        advertise: true,
+      })
+    );
+  } catch {
+    return 'blocked';
+  }
+}
+
 export function startBle(): Promise<void> {
+  if (useAppStore.getState().settings.discoveryPaused) {
+    desiredRunning = false;
+    return Promise.resolve();
+  }
   desiredRunning = true;
   if (startTask) {
     return startTask;
@@ -876,6 +1051,9 @@ export async function stopBle(): Promise<void> {
 }
 
 export async function restartBle(): Promise<void> {
+  if (useAppStore.getState().settings.discoveryPaused) {
+    return;
+  }
   await stopBle();
   await delay(250);
   await startBle();

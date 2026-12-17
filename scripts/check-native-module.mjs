@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails the build unless the local `lovealarm-background` Expo module is really
+ * Fails the build unless the local `heartwave-background` Expo module is really
  * wired into the Android app.
  *
  * The 1.1.1 pocket-mode fix lives in a local Expo module. TypeScript, ESLint and
@@ -8,9 +8,9 @@
  * would only show up on a device — after the release was published. This script
  * checks the whole chain in a few seconds:
  *
- *   1. expo-modules-autolinking resolves `lovealarm-background` for Android, from
+ *   1. expo-modules-autolinking resolves `heartwave-background` for Android, from
  *      `modules/`, and registers its Kotlin class.
- *   2. The module's AndroidManifest.xml declares LoveAlarmForegroundService with
+ *   2. The module's AndroidManifest.xml declares HeartWaveForegroundService with
  *      stopWithTask="false" and foregroundServiceType="connectedDevice", plus the
  *      foreground-service permissions.
  *   3. The Kotlin `Name(...)` matches the name the JS bridge asks for, and the
@@ -19,7 +19,7 @@
  * Run with `npm run check:native` (also part of CI, before the EAS build).
  * Point it at a built APK to check the merged manifest too:
  *
- *   node scripts/check-native-module.mjs --apk C:\LoveAlarmBuild\LoveAlarm-1.1.1-android.apk
+ *   node scripts/check-native-module.mjs --apk C:\LoveAlarmBuild\HeartWave-1.1.1-android.apk
  *
  * The APK part uses `aapt2` from AAPT2, then ANDROID_HOME / ANDROID_SDK_ROOT, and
  * is skipped (not failed) when no SDK is available.
@@ -30,17 +30,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MODULE_DIR = path.join(ROOT, 'modules', 'lovealarm-background');
+const MODULE_DIR = path.join(ROOT, 'modules', 'heartwave-background');
 const ANDROID_DIR = path.join(MODULE_DIR, 'android');
 const MANIFEST = path.join(ANDROID_DIR, 'src', 'main', 'AndroidManifest.xml');
-const KOTLIN_DIR = path.join(ANDROID_DIR, 'src', 'main', 'java', 'expo', 'modules', 'lovealarmbackground');
-const MODULE_KT = path.join(KOTLIN_DIR, 'LoveAlarmBackgroundModule.kt');
-const SERVICE_KT = path.join(KOTLIN_DIR, 'LoveAlarmForegroundService.kt');
+const KOTLIN_DIR = path.join(ANDROID_DIR, 'src', 'main', 'java', 'expo', 'modules', 'heartwavebackground');
+const MODULE_KT = path.join(KOTLIN_DIR, 'HeartWaveBackgroundModule.kt');
+const SERVICE_KT = path.join(KOTLIN_DIR, 'HeartWaveForegroundService.kt');
 const JS_BRIDGE = path.join(ROOT, 'src', 'background', 'backgroundService.ts');
 const BLE_ENGINE = path.join(ROOT, 'src', 'ble', 'bleEngine.ts');
 
-const MODULE_CLASS = 'expo.modules.lovealarmbackground.LoveAlarmBackgroundModule';
-const SERVICE_CLASS = 'expo.modules.lovealarmbackground.LoveAlarmForegroundService';
+const MODULE_CLASS = 'expo.modules.heartwavebackground.HeartWaveBackgroundModule';
+const SERVICE_CLASS = 'expo.modules.heartwavebackground.HeartWaveForegroundService';
 
 const failures = [];
 const passes = [];
@@ -93,16 +93,16 @@ if (existsSync(autolinkingBin)) {
       check('autolinking resolve prints JSON', false, String(error));
     }
 
-    const module = resolved?.modules?.find((entry) => entry.packageName === 'lovealarm-background');
+    const module = resolved?.modules?.find((entry) => entry.packageName === 'heartwave-background');
     check(
-      'autolinking resolves lovealarm-background for Android',
+      'autolinking resolves heartwave-background for Android',
       Boolean(module),
       'run `npx expo-modules-autolinking resolve --platform android` and look for the package'
     );
 
-    const project = module?.projects?.find((entry) => entry.name === 'lovealarm-background');
+    const project = module?.projects?.find((entry) => entry.name === 'heartwave-background');
     check(
-      'autolinking points at modules/lovealarm-background/android',
+      'autolinking points at modules/heartwave-background/android',
       Boolean(project) && path.resolve(project.sourceDir) === path.resolve(ANDROID_DIR),
       project ? `sourceDir is ${project.sourceDir}` : 'no Android project resolved'
     );
@@ -124,7 +124,7 @@ if (!existsSync(MANIFEST)) {
 } else {
   const manifest = read(MANIFEST);
   check(
-    'manifest declares LoveAlarmForegroundService',
+    'manifest declares HeartWaveForegroundService',
     manifest.includes(`android:name="${SERVICE_CLASS}"`),
     'the service would be missing from the APK manifest'
   );
@@ -160,7 +160,7 @@ check(
   Boolean(jsName) && jsName === kotlinName,
   `JS asks for ${jsName ?? '(none)'}, Kotlin registers ${kotlinName ?? '(none)'}`
 );
-check('LoveAlarmForegroundService.kt exists', existsSync(SERVICE_KT), SERVICE_KT);
+check('HeartWaveForegroundService.kt exists', existsSync(SERVICE_KT), SERVICE_KT);
 check(
   'BLE engine actually starts and stops the service',
   existsSync(BLE_ENGINE) &&
@@ -214,7 +214,7 @@ function findAapt2() {
   return null;
 }
 
-const apk = argValue('--apk') ?? process.env.LOVEALARM_APK;
+const apk = argValue('--apk') ?? process.env.HEARTWAVE_APK;
 if (apk) {
   check('APK exists', existsSync(apk), apk);
 
@@ -229,8 +229,8 @@ if (apk) {
       });
       const xml = dump.stdout ?? '';
       check(
-        'APK manifest declares LoveAlarmForegroundService',
-        xml.includes(`="expo.modules.lovealarmbackground.LoveAlarmForegroundService"`),
+        'APK manifest declares HeartWaveForegroundService',
+        xml.includes(`="expo.modules.heartwavebackground.HeartWaveForegroundService"`),
         dump.status !== 0 ? (dump.stderr || '').trim().split('\n')[0] : 'the APK was built without the module'
       );
       check(
@@ -267,7 +267,7 @@ for (const label of failures) {
 if (failures.length > 0) {
   console.error(
     `\n${failures.length} native background check(s) failed. The release would ship without ` +
-      'LoveAlarmForegroundService, so the phone stops advertising when the app is closed.'
+      'HeartWaveForegroundService, so the phone stops advertising when the app is closed.'
   );
   process.exit(1);
 }

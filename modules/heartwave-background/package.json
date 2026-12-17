@@ -1,0 +1,8 @@
+{
+  "name": "heartwave-background",
+  "version": "0.1.0",
+  "description": "Android foreground service that keeps HeartWave discoverable and ringable while the app is closed.",
+  "license": "MIT",
+  "private": true,
+  "files": ["android", "expo-module.config.json"]
+}

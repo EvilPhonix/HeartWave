@@ -9,12 +9,7 @@ export function hashString(input: string): number {
 
 const ALIAS_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/**
- * A stable, friendly pseudonym for a user. It leaks no name or photo and lets
- * someone refer to a nearby person before either side has opted into a match.
- */
-export function aliasFor(userId: string): string {
-  const hash = hashString(userId);
+function aliasFromHash(hash: number): string {
   let code = '';
   let value = hash;
   for (let i = 0; i < 4; i += 1) {
@@ -22,6 +17,19 @@ export function aliasFor(userId: string): string {
     value = Math.floor(value / ALIAS_ALPHABET.length);
   }
   return `Heart ${code}`;
+}
+
+/**
+ * A stable, friendly pseudonym for a user. It leaks no name or photo and lets
+ * someone refer to a nearby person before either side has opted into a match.
+ */
+export function aliasFor(userId: string): string {
+  return aliasFromHash(hashString(userId));
+}
+
+/** A friendly alias derived from the current rotating token, not the account. */
+export function aliasForToken(token: string): string {
+  return aliasFromHash(hashString(`token:${token}`));
 }
 
 export function isDemoId(userId: string): boolean {

@@ -3,10 +3,15 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { prepareAlarmNotifications } from '@/alarm/notifications';
 import { restartBle } from '@/ble/bleEngine';
+import {
+  formatMinuteOfDay,
+  isQuietHours,
+  stepMinuteOfDay,
+} from '@/core/likes';
 import { useNow } from '@/hooks/useNow';
 import { useAppStore } from '@/store/appStore';
 import { useLiveIncomingCount, useNearbyPeerViews } from '@/store/useSelectors';
@@ -17,9 +22,13 @@ import {
   SectionLabel,
   SettingRow,
   Sheet,
+  StatusPill,
 } from '@/ui/components';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
-import { colors, fonts, radius } from '@/ui/theme';
+import { DiscoveryModePicker } from '@/ui/DiscoveryModePicker';
+import { colors, fonts, gradients, radius, typography } from '@/ui/theme';
+
+const QUIET_STEP_MINUTES = 30;
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -32,33 +41,43 @@ export default function SettingsScreen() {
   const setDemoMode = useAppStore((state) => state.setDemoMode);
   const simulateRing = useAppStore((state) => state.simulateRing);
   const resetProfile = useAppStore((state) => state.resetProfile);
+  const blocked = useAppStore((state) => state.blocked);
+  const unblockPeer = useAppStore((state) => state.unblockPeer);
+  const blockedList = Object.values(blocked).sort((a, b) => b.blockedAt - a.blockedAt);
   const [resetOpen, setResetOpen] = useState(false);
   const [pocketBusy, setPocketBusy] = useState(false);
   const [pocketNote, setPocketNote] = useState<string | null>(null);
+
   const pocketSupported = Platform.OS === 'android';
+  const pocketActive = pocketSupported && settings.backgroundAlerts;
+  const paused = settings.discoveryPaused;
+  const quietNow = isQuietHours(now, settings);
+  const discoveryOff = settings.demoMode || paused;
 
   const status = settings.demoMode
     ? { label: 'Demo mode', tone: 'warning' as const }
-    : ble.phase === 'active'
-      ? { label: 'Discovering', tone: 'active' as const }
-      : ble.phase === 'starting'
-        ? { label: 'Starting', tone: 'warning' as const }
-        : ble.phase === 'idle'
-          ? { label: 'Paused', tone: 'neutral' as const }
-          : { label: 'Needs attention', tone: 'danger' as const };
-
-  const statusColor =
-    status.tone === 'active'
-      ? colors.success
-      : status.tone === 'warning'
-        ? colors.warning
-        : status.tone === 'danger'
-          ? colors.danger
-          : colors.textDim;
+    : paused
+      ? { label: 'Paused', tone: 'warning' as const }
+      : ble.phase === 'active'
+        ? { label: 'Discovering', tone: 'active' as const }
+        : ble.phase === 'starting'
+          ? { label: 'Starting', tone: 'warning' as const }
+          : ble.phase === 'idle'
+            ? { label: 'Paused', tone: 'neutral' as const }
+            : { label: 'Needs attention', tone: 'danger' as const };
 
   const handleDemo = (enabled: boolean) => {
     setDemoMode(enabled);
     void Haptics.selectionAsync().catch(() => undefined);
+  };
+
+  const handlePause = (enabled: boolean) => {
+    setSetting('discoveryPaused', enabled);
+    void Haptics.notificationAsync(
+      enabled
+        ? Haptics.NotificationFeedbackType.Warning
+        : Haptics.NotificationFeedbackType.Success
+    ).catch(() => undefined);
   };
 
   const handleBackgroundAlerts = async (enabled: boolean) => {
@@ -88,6 +107,19 @@ export default function SettingsScreen() {
     }
   };
 
+  const stepQuiet = (which: 'start' | 'end', delta: number) => {
+    const current = which === 'start' ? settings.quietStart : settings.quietEnd;
+    const other = which === 'start' ? settings.quietEnd : settings.quietStart;
+    const next = stepMinuteOfDay(current, delta);
+    setSetting(which === 'start' ? 'quietStart' : 'quietEnd', next);
+    // Keep the window non-empty: if both edges meet, move the other edge too.
+    if (next === other) {
+      const movedOther = stepMinuteOfDay(other, delta);
+      setSetting(which === 'start' ? 'quietEnd' : 'quietStart', movedOther);
+    }
+    void Haptics.selectionAsync().catch(() => undefined);
+  };
+
   const handleReset = () => {
     setResetOpen(true);
   };
@@ -102,7 +134,7 @@ export default function SettingsScreen() {
     <Screen bottomPadding={0}>
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.kicker}>YOUR PHONE, YOUR RULES</Text>
+          <Text style={styles.kicker}>Your phone, your rules</Text>
           <Text style={styles.title}>Settings</Text>
         </View>
       </View>
@@ -114,7 +146,7 @@ export default function SettingsScreen() {
       <Sheet>
         <View style={styles.statusPanel}>
           <LinearGradient
-            colors={['rgba(0, 210, 227, 0.15)', 'rgba(255, 255, 255, 0.2)', 'rgba(255, 92, 138, 0.08)']}
+            colors={gradients.card}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -123,9 +155,9 @@ export default function SettingsScreen() {
           <View style={styles.statusTop}>
             <View style={styles.statusIcon}>
               <Ionicons
-                name={settings.demoMode ? 'flask' : 'bluetooth'}
+                name={settings.demoMode ? 'flask' : paused ? 'pause' : 'bluetooth'}
                 size={20}
-                color={colors.roseBright}
+                color={colors.primaryBright}
               />
             </View>
             <View style={styles.statusCopy}>
@@ -133,24 +165,25 @@ export default function SettingsScreen() {
                 <Text style={styles.statusTitle}>
                   {settings.demoMode
                     ? 'Simulating nearby hearts'
-                    : ble.phase === 'active'
-                      ? 'Sharing and listening'
-                      : 'Nearby discovery is not active'}
+                    : paused
+                      ? 'Discovery is paused'
+                      : ble.phase === 'active'
+                        ? 'Sharing and listening'
+                        : 'Nearby discovery is not active'}
                 </Text>
-                <View style={styles.stateChip}>
-                  <View style={[styles.stateDot, { backgroundColor: statusColor }]} />
-                  <Text style={styles.stateLabel}>{status.label}</Text>
-                </View>
+                <StatusPill label={status.label} tone={status.tone} />
               </View>
               <Text style={styles.statusText}>
                 {settings.demoMode
                   ? 'Real Bluetooth scanning and advertising are off until Demo mode is disabled.'
-                  : ble.error ??
-                    (ble.phase === 'active'
-                      ? settings.backgroundAlerts
-                        ? 'Pocket mode keeps you discoverable with the screen off or LoveAlarm closed.'
-                        : 'Bluetooth is scanning for LoveAlarm services and making you discoverable.'
-                      : 'LoveAlarm reads people nearby only while this app is open in the foreground.')}
+                  : paused
+                    ? 'Nothing is scanned, shared, or advertised. Your profile and likes stay saved.'
+                    : ble.error ??
+                      (ble.phase === 'active'
+                        ? settings.backgroundAlerts
+                          ? 'Pocket mode keeps you discoverable with the screen off or HeartWave closed.'
+                          : 'Bluetooth is scanning for HeartWave services and making you discoverable.'
+                        : 'HeartWave reads people nearby only while this app is open in the foreground.')}
               </Text>
             </View>
           </View>
@@ -158,12 +191,12 @@ export default function SettingsScreen() {
           <View style={styles.runtimeRow}>
             <RuntimeStat
               icon="radio-outline"
-              value={settings.demoMode ? 'Paused' : ble.scanning ? 'Scanning' : 'Off'}
+              value={discoveryOff ? 'Paused' : ble.scanning ? 'Scanning' : 'Off'}
               label="Scanner"
             />
             <RuntimeStat
               icon="megaphone-outline"
-              value={settings.demoMode ? 'Paused' : ble.advertising ? 'Visible' : 'Off'}
+              value={discoveryOff ? 'Paused' : ble.advertising ? 'Visible' : 'Off'}
               label="Your card"
             />
             <RuntimeStat
@@ -173,7 +206,7 @@ export default function SettingsScreen() {
             />
           </View>
 
-          {!settings.demoMode && (ble.error || ble.phase !== 'active') ? (
+          {!settings.demoMode && !paused && (ble.error || ble.phase !== 'active') ? (
             <Button
               label="Retry Bluetooth setup"
               icon="refresh"
@@ -184,17 +217,55 @@ export default function SettingsScreen() {
             />
           ) : null}
 
+          {paused ? (
+            <Button
+              label="Resume discovery"
+              icon="play"
+              variant="soft"
+              compact
+              onPress={() => handlePause(false)}
+              style={styles.retryButton}
+            />
+          ) : null}
+
           <View style={styles.foregroundNote}>
             <Ionicons
-              name={settings.backgroundAlerts ? 'notifications' : 'moon-outline'}
+              name={pocketActive ? 'notifications' : 'moon-outline'}
               size={14}
-              color={settings.backgroundAlerts ? colors.success : colors.warning}
+              color={pocketActive ? colors.success : colors.warning}
             />
             <Text style={styles.foregroundText}>
-              {settings.backgroundAlerts
-                ? 'Pocket mode is on. Other phones can still find and ring you with the screen off or LoveAlarm closed.'
-                : 'Locking the phone or closing the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to stay discoverable.'}
+              {!pocketSupported
+                ? 'Nearby discovery and pocket mode run in the Android app.'
+                : paused
+                  ? 'Quick pause is on, so pocket mode is resting too. Resume when you are ready.'
+                  : settings.backgroundAlerts
+                    ? 'Pocket mode is on. Other phones can still find and ring you with the screen off or HeartWave closed.'
+                    : 'Locking the phone or closing the app stops scanning, advertising, and alarms. Turn on Ring in your pocket to stay discoverable.'}
             </Text>
+          </View>
+        </View>
+
+        <SectionLabel>Discovery</SectionLabel>
+        <View style={[styles.group, paused && styles.pausedGroup]}>
+          <SettingRow
+            icon="pause-circle-outline"
+            title="Quick pause"
+            description={
+              paused
+                ? 'Discovery is paused. Nothing is scanned or advertised until you turn this off.'
+                : 'Stop scanning and advertising immediately without erasing your profile or likes. Hold the radar for the same switch.'
+            }
+            value={settings.discoveryPaused}
+            onChange={handlePause}
+          />
+          <Divider />
+          <View style={styles.modeBlock}>
+            <Text style={styles.modeLabel}>Discovery mode</Text>
+            <DiscoveryModePicker
+              value={settings.mode}
+              onChange={(next) => setSetting('mode', next)}
+            />
           </View>
         </View>
 
@@ -203,7 +274,7 @@ export default function SettingsScreen() {
           <SettingRow
             icon="volume-high-outline"
             title="Alarm sound"
-            description="Loops the LoveAlarm chime when someone who likes you is close."
+            description="Plays the HeartWave chime once when someone who likes you is close."
             value={settings.sound}
             onChange={(value) => setSetting('sound', value)}
           />
@@ -211,11 +282,63 @@ export default function SettingsScreen() {
           <SettingRow
             icon="phone-portrait-outline"
             title="Vibration"
-            description="Pulses a short haptic pattern with the alarm. Android vibration follows system settings."
+            description="Heartbeat vibration with the alarm. Quiet hours and system settings still apply."
             value={settings.vibration}
             onChange={(value) => setSetting('vibration', value)}
           />
           <Divider />
+          <SettingRow
+            icon="moon-outline"
+            title="Quiet hours"
+            description={
+              quietNow
+                ? `Quiet right now. Sound and vibration rest until ${formatMinuteOfDay(settings.quietEnd)}.`
+                : `Stay silent from ${formatMinuteOfDay(settings.quietStart)} to ${formatMinuteOfDay(settings.quietEnd)}. Likes still arrive.`
+            }
+            value={settings.quietHoursEnabled}
+            onChange={(value) => setSetting('quietHoursEnabled', value)}
+          />
+          {settings.quietHoursEnabled ? (
+            <>
+              <Divider />
+              <QuietTimeRow
+                label="Starts"
+                value={settings.quietStart}
+                onChange={(delta) => stepQuiet('start', delta)}
+                stepLabel="quiet hours start"
+              />
+              <Divider />
+              <QuietTimeRow
+                label="Ends"
+                value={settings.quietEnd}
+                onChange={(delta) => stepQuiet('end', delta)}
+                stepLabel="quiet hours end"
+              />
+              <Text style={styles.quietHint}>
+                11:00 PM to 7:00 AM is the default. Likes still animate on Nearby, just
+                without sound or vibration.
+              </Text>
+            </>
+          ) : null}
+          <Divider />
+          <View style={styles.previewRow}>
+            <View style={styles.previewCopy}>
+              <Text style={styles.previewTitle}>Hear it first</Text>
+              <Text style={styles.previewText}>
+                Plays the chime only on this phone. The heart animation shows on Nearby.
+              </Text>
+            </View>
+            <Button
+              label="Preview"
+              compact
+              variant="soft"
+              onPress={() => simulateRing(settings.demoMode ? 'demo-mina' : undefined)}
+            />
+          </View>
+        </View>
+
+        <SectionLabel>Keep in your pocket</SectionLabel>
+        <View style={styles.group}>
           <SettingRow
             icon="notifications-outline"
             title="Ring in your pocket"
@@ -226,24 +349,9 @@ export default function SettingsScreen() {
             }
             value={settings.backgroundAlerts}
             onChange={(value) => void handleBackgroundAlerts(value)}
-            disabled={!pocketSupported || pocketBusy || settings.demoMode}
+            disabled={!pocketSupported || pocketBusy || settings.demoMode || paused}
           />
           {pocketNote ? <Text style={styles.pocketNote}>{pocketNote}</Text> : null}
-          <Divider />
-          <View style={styles.previewRow}>
-            <View style={styles.previewCopy}>
-              <Text style={styles.previewTitle}>Hear it first</Text>
-              <Text style={styles.previewText}>
-                Plays only on this phone. Nothing is sent to anyone.
-              </Text>
-            </View>
-            <Button
-              label="Preview"
-              compact
-              variant="soft"
-              onPress={() => simulateRing(settings.demoMode ? 'demo-mina' : undefined)}
-            />
-          </View>
         </View>
 
         <SectionLabel>Try it alone</SectionLabel>
@@ -276,7 +384,7 @@ export default function SettingsScreen() {
           ) : null}
         </View>
 
-        <SectionLabel>Privacy & local data</SectionLabel>
+        <SectionLabel>Privacy & data</SectionLabel>
         <View style={styles.group}>
           <InfoRow
             icon="cloud-offline-outline"
@@ -286,20 +394,20 @@ export default function SettingsScreen() {
           <Divider />
           <InfoRow
             icon="lock-closed-outline"
-            title="Mutual reveal"
-            text="A one-sided like appears here as a masked heart. The app shows names and photos on this Likes screen only after a mutual like."
+            title="Names stay on your phone"
+            text="In Crush mode your name and photo are only sent after you both like each other. Open mode deliberately shares a first-name-and-photo discovery card. Nearby messages use rotating tokens."
           />
           <Divider />
           <InfoRow
             icon="bluetooth-outline"
             title="Proximity, not location"
-            text="LoveAlarm uses Bluetooth signal strength as a rough distance hint. It does not request GPS or store location history."
+            text="HeartWave uses Bluetooth signal strength as a rough distance hint. It does not request GPS or store location history."
           />
           <Divider />
           <InfoRow
             icon="trash-outline"
-            title="Start fresh"
-            text="Remove your profile, outgoing likes, incoming likes, and nearby peers from this device."
+            title="Erase data"
+            text="Remove your profile, consent, discovery mode, outgoing likes, incoming likes, nearby peers, block list, and rotating-token key from this device."
           />
           <Button
             label="Erase this phone's data"
@@ -311,12 +419,45 @@ export default function SettingsScreen() {
           />
         </View>
 
+        <SectionLabel>Blocked people</SectionLabel>
+        <View style={styles.group}>
+          {blockedList.length === 0 ? (
+            <Text style={styles.blockedEmpty}>
+              No one is blocked. Use the ban button on a nearby heart to block someone;
+              their messages, likes, and profile requests are ignored here.
+            </Text>
+          ) : (
+            blockedList.map((person, index) => (
+              <View key={person.userId}>
+                {index > 0 ? <Divider /> : null}
+                <View style={styles.blockedRow}>
+                  <View style={styles.infoIcon}>
+                    <Ionicons name="ban-outline" size={17} color={colors.primaryBright} />
+                  </View>
+                  <View style={styles.blockedCopy}>
+                    <Text style={styles.infoTitle}>{person.alias}</Text>
+                    <Text style={styles.infoText}>Blocked · messages are ignored</Text>
+                  </View>
+                  <Button
+                    label="Unblock"
+                    compact
+                    variant="soft"
+                    onPress={() => unblockPeer(person.userId)}
+                  />
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
         <View style={styles.about}>
-          <Text style={styles.aboutTitle}>LoveAlarm</Text>
+          <Text style={styles.aboutTitle}>HeartWave</Text>
           <Text style={styles.aboutText}>
-            Fully offline nearby likes · build 1.1.0{'\n'}
+            Fully offline nearby likes · build 1.0.0{'\n'}
             Bluetooth discovery and sound are best effort and depend on your device and
-            system silent mode.
+            system silent mode.{'\n'}
+            Inspired by LoveAlarm.{'\n'}
+            HeartWave is an independent project and is not affiliated with LoveAlarm or any webtoon, drama, or other app.
           </Text>
         </View>
       </Sheet>
@@ -324,8 +465,8 @@ export default function SettingsScreen() {
       <ConfirmDialog
         visible={resetOpen}
         icon="trash-outline"
-        title="Erase this phone?"
-        message="Your profile, likes, matches, and nearby history will be removed from this device. This cannot be undone."
+        title="Erase this phone's data?"
+        message="Your profile, consent, discovery mode choice, likes, matches, and nearby history will be removed from this device. This cannot be undone."
         confirmLabel="Erase everything"
         cancelLabel="Keep everything"
         tone="danger"
@@ -333,6 +474,43 @@ export default function SettingsScreen() {
         onCancel={() => setResetOpen(false)}
       />
     </Screen>
+  );
+}
+
+function QuietTimeRow({
+  label,
+  value,
+  onChange,
+  stepLabel,
+}: {
+  label: string;
+  value: number;
+  onChange: (delta: number) => void;
+  stepLabel: string;
+}) {
+  return (
+    <View style={styles.quietRow}>
+      <Text style={styles.quietRowLabel}>{label}</Text>
+      <View style={styles.quietStepper}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Make ${stepLabel} earlier by 30 minutes`}
+          onPress={() => onChange(-QUIET_STEP_MINUTES)}
+          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="remove" size={18} color={colors.text} />
+        </Pressable>
+        <Text style={styles.quietValue}>{formatMinuteOfDay(value)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Make ${stepLabel} later by 30 minutes`}
+          onPress={() => onChange(QUIET_STEP_MINUTES)}
+          style={({ pressed }) => [styles.stepperButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="add" size={18} color={colors.text} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -366,7 +544,7 @@ function InfoRow({
   return (
     <View style={styles.infoRow}>
       <View style={styles.infoIcon}>
-        <Ionicons name={icon} size={17} color={colors.roseBright} />
+        <Ionicons name={icon} size={17} color={colors.primaryBright} />
       </View>
       <View style={styles.infoCopy}>
         <Text style={styles.infoTitle}>{title}</Text>
@@ -382,33 +560,30 @@ const styles = StyleSheet.create({
   },
   headerCopy: { flex: 1 },
   kicker: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: colors.textMuted,
     fontFamily: fonts.bodySemi,
-    fontSize: 9.5,
-    letterSpacing: 2.2,
+    fontSize: 12,
+    letterSpacing: 0.2,
   },
   title: {
-    color: colors.white,
+    color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 42,
-    lineHeight: 48,
-    letterSpacing: -0.7,
-    textShadowColor: 'rgba(8, 62, 72, 0.22)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 10,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.4,
   },
   subtitle: {
-    color: 'rgba(255, 255, 255, 0.86)',
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     marginTop: 6,
-    maxWidth: 326,
+    maxWidth: 360,
   },
   statusPanel: {
-    borderRadius: 26,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 92, 138, 0.13)',
+    borderColor: colors.border,
     padding: 17,
     overflow: 'hidden',
     gap: 13,
@@ -422,9 +597,9 @@ const styles = StyleSheet.create({
     width: 41,
     height: 41,
     borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(255, 92, 138, 0.12)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -441,37 +616,16 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     flexShrink: 1,
   },
-  stateChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.64)',
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-  },
-  stateDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-  },
-  stateLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodySemi,
-    fontSize: 8.5,
-    letterSpacing: 0.2,
-    textTransform: 'uppercase',
-  },
   statusText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 11,
-    lineHeight: 16.5,
+    fontSize: 12,
+    lineHeight: 17,
   },
   runtimeRow: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(18, 46, 55, 0.07)',
+    borderTopColor: colors.border,
     paddingTop: 13,
   },
   runtimeStat: {
@@ -482,14 +636,13 @@ const styles = StyleSheet.create({
   runtimeValue: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 11.5,
+    fontSize: 12,
   },
   runtimeLabel: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
-    fontSize: 8.4,
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
+    fontSize: 11,
+    letterSpacing: 0.2,
   },
   retryButton: {
     alignSelf: 'flex-start',
@@ -499,32 +652,89 @@ const styles = StyleSheet.create({
     gap: 7,
     alignItems: 'flex-start',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(18, 46, 55, 0.07)',
+    borderTopColor: colors.border,
     paddingTop: 12,
   },
+  modeBlock: {
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  modeLabel: {
+    color: colors.textMuted,
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    letterSpacing: 0.2,
+  },
   foregroundText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.4,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     flex: 1,
   },
   pocketNote: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.4,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     paddingBottom: 12,
     paddingHorizontal: 2,
   },
   group: {
-    borderRadius: 22,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     paddingHorizontal: 15,
     paddingVertical: 4,
-    marginBottom: 8,
+    marginBottom: 22,
+  },
+  pausedGroup: {
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.warningFaint,
+  },
+  quietRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 10,
+    minHeight: 56,
+  },
+  quietRowLabel: {
+    color: colors.text,
+    fontFamily: fonts.bodySemi,
+    fontSize: typography.body.fontSize,
+  },
+  quietStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stepperButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  quietValue: {
+    color: colors.text,
+    fontFamily: fonts.displaySemi,
+    fontSize: 15,
+    minWidth: 76,
+    textAlign: 'center',
+  },
+  quietHint: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    paddingBottom: 10,
   },
   previewRow: {
     flexDirection: 'row',
@@ -536,17 +746,17 @@ const styles = StyleSheet.create({
   previewTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 13.5,
+    fontSize: 14,
   },
   previewText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   demoOn: {
-    borderColor: 'rgba(255, 135, 166, 0.3)',
-    backgroundColor: 'rgba(255, 92, 138, 0.045)',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.primaryFaint,
   },
   demoActions: {
     flexDirection: 'row',
@@ -558,12 +768,12 @@ const styles = StyleSheet.create({
   demoTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 13,
+    fontSize: 14,
   },
   demoText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.5,
+    fontSize: 12,
   },
   infoRow: {
     flexDirection: 'row',
@@ -574,7 +784,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 92, 138, 0.09)',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -582,22 +792,37 @@ const styles = StyleSheet.create({
   infoTitle: {
     color: colors.text,
     fontFamily: fonts.bodySemi,
-    fontSize: 12.5,
+    fontSize: 14,
   },
   infoText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 10.6,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
   },
   resetButton: {
     alignSelf: 'flex-start',
     marginTop: 3,
     marginBottom: 13,
   },
+  blockedEmpty: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+  },
+  blockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingVertical: 12,
+  },
+  blockedCopy: { flex: 1, gap: 3 },
   about: {
     alignItems: 'center',
-    marginTop: 27,
+    marginTop: 5,
     gap: 5,
     paddingHorizontal: 10,
   },
@@ -607,10 +832,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   aboutText: {
-    color: colors.textDim,
+    color: colors.textMuted,
     fontFamily: fonts.body,
-    fontSize: 9.8,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
   },
+  pressed: { opacity: 0.8 },
 });

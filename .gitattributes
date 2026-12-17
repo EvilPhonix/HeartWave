@@ -3,6 +3,9 @@
 *.jpg binary
 *.webp binary
 *.mp3 binary
+*.mp4 binary
+*.wav binary
 *.apk binary
+*.aab binary
 *.zip binary
 package-lock.json text eol=lf

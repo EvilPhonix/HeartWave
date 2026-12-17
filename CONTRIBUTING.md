@@ -25,7 +25,7 @@ npm start           # expo start
 Expo Go does not include the native BLE module. BLE changes must be tested on at
 least two physical Android devices; Demo mode is useful for single-device UI
 checks but does not verify Bluetooth behavior. Pocket mode is on by default and
-uses the local native module in `modules/lovealarm-background`; after changing
+uses the local native module in `modules/heartwave-background`; after changing
 that module, run `npm run check:native` (it fails if the module is not
 autolinked), then `npx expo prebuild --platform android` and rebuild the app.
 

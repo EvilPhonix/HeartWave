@@ -1,9 +1,9 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 
-const NATIVE_MODULE_NAME = 'LoveAlarmBackground';
+const NATIVE_MODULE_NAME = 'HeartWaveBackground';
 
-interface LoveAlarmBackgroundNativeModule {
+interface HeartWaveBackgroundNativeModule {
   /** Starts the keep-alive foreground service. False when Android refused. */
   start(): boolean;
   /** Stops the service. Safe to call when it is not running. */
@@ -13,9 +13,9 @@ interface LoveAlarmBackgroundNativeModule {
   ring(sound: boolean, vibration: boolean): void;
 }
 
-let resolved: LoveAlarmBackgroundNativeModule | null | undefined;
+let resolved: HeartWaveBackgroundNativeModule | null | undefined;
 
-function getNativeModule(): LoveAlarmBackgroundNativeModule | null {
+function getNativeModule(): HeartWaveBackgroundNativeModule | null {
   if (resolved !== undefined) {
     return resolved;
   }
@@ -24,7 +24,7 @@ function getNativeModule(): LoveAlarmBackgroundNativeModule | null {
     return null;
   }
   resolved =
-    requireOptionalNativeModule<LoveAlarmBackgroundNativeModule>(NATIVE_MODULE_NAME) ?? null;
+    requireOptionalNativeModule<HeartWaveBackgroundNativeModule>(NATIVE_MODULE_NAME) ?? null;
   return resolved;
 }
 

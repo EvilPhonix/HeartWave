@@ -1,7 +1,7 @@
-import type { PeerProfile, UserProfile } from './types';
+import type { DiscoveryMode, PeerProfile, ProfileScope, UserProfile } from './types';
 import { utf8Decode, utf8Encode } from './utf8';
 
-export const PROTOCOL_VERSION = 1 as const;
+export const PROTOCOL_VERSION = 2 as const;
 export const PROFILE_FRAME_MAGIC = 0x4c;
 export const PROFILE_FRAME_VERSION = 1;
 export const PROFILE_HEADER_BYTES = 8;
@@ -12,13 +12,14 @@ export const MAX_PROFILE_BYTES = 30_000;
 export const MAX_INBOX_BYTES = 700;
 /** A GATT read handler must answer with at most 512 bytes. */
 export const MAX_IDENTITY_BYTES = 480;
+/** 128-bit rotating token, lowercase hex. */
+const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 
 export interface HelloMessage {
   v: typeof PROTOCOL_VERSION;
   type: 'hello';
   senderId: string;
-  senderAlias: string;
-  senderName: string;
+  senderToken: string;
   profileVersion: number;
   chunkSize: number;
   at: number;
@@ -28,8 +29,9 @@ export interface LikeMessage {
   v: typeof PROTOCOL_VERSION;
   type: 'like';
   senderId: string;
-  senderAlias: string;
-  targetId: string;
+  senderToken: string;
+  /** The reader's current rotating token, echoed so stale likes are rejected. */
+  targetToken: string;
   active: boolean;
   at: number;
 }
@@ -38,7 +40,8 @@ export interface ProfileRequestMessage {
   v: typeof PROTOCOL_VERSION;
   type: 'profile_request';
   senderId: string;
-  senderAlias: string;
+  senderToken: string;
+  targetToken: string;
   at: number;
 }
 
@@ -47,8 +50,9 @@ export type WireMessage = HelloMessage | LikeMessage | ProfileRequestMessage;
 export interface IdentityResponse {
   v: typeof PROTOCOL_VERSION;
   userId: string;
+  /** Rotating HMAC token for this phone, valid for the current time window. */
+  token: string;
   alias: string;
-  displayName: string;
   profileVersion: number;
   updatedAt: number;
   /**
@@ -57,6 +61,9 @@ export interface IdentityResponse {
    * this user liked.
    */
   likesYou: boolean;
+  mode: DiscoveryMode;
+  /** Open-mode discovery card name; absent in Crush mode. */
+  cardName?: string;
 }
 
 export interface ProfilePayload {
@@ -66,6 +73,8 @@ export interface ProfilePayload {
   photoBase64: string | null;
   photoMime: string | null;
   updatedAt: number;
+  /** True for an Open-mode discovery card (first name + photo, not the full profile). */
+  card?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,6 +94,13 @@ function readString(
     return fallback;
   }
   return trimmed;
+}
+
+function readToken(value: unknown): string | null {
+  if (typeof value !== 'string' || !TOKEN_PATTERN.test(value)) {
+    return null;
+  }
+  return value;
 }
 
 function readTimestamp(value: unknown, fallback = 0): number {
@@ -108,6 +124,15 @@ function parseJson(bytes: Uint8Array): unknown {
   }
 }
 
+/** First word of a display name, used on Open-mode discovery cards. */
+export function firstName(displayName: string): string {
+  const trimmed = displayName.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return trimmed.split(/\s+/)[0];
+}
+
 export function encodeWireMessage(message: WireMessage): Uint8Array {
   return utf8Encode(JSON.stringify(message));
 }
@@ -123,17 +148,15 @@ export function parseWireMessage(bytes: Uint8Array): WireMessage | null {
 
   if (value.type === 'hello') {
     const senderId = readString(value.senderId, 96);
-    const senderAlias = readString(value.senderAlias, 32);
-    const senderName = readString(value.senderName, 60);
-    if (!senderId || !senderAlias || !senderName) {
+    const senderToken = readToken(value.senderToken);
+    if (!senderId || !senderToken) {
       return null;
     }
     return {
       v: PROTOCOL_VERSION,
       type: 'hello',
       senderId,
-      senderAlias,
-      senderName,
+      senderToken,
       profileVersion: readTimestamp(value.profileVersion),
       chunkSize: readChunkSize(value.chunkSize),
       at: readTimestamp(value.at, Date.now()),
@@ -142,17 +165,17 @@ export function parseWireMessage(bytes: Uint8Array): WireMessage | null {
 
   if (value.type === 'like') {
     const senderId = readString(value.senderId, 96);
-    const senderAlias = readString(value.senderAlias, 32);
-    const targetId = readString(value.targetId, 96);
-    if (!senderId || !senderAlias || !targetId || typeof value.active !== 'boolean') {
+    const senderToken = readToken(value.senderToken);
+    const targetToken = readToken(value.targetToken);
+    if (!senderId || !senderToken || !targetToken || typeof value.active !== 'boolean') {
       return null;
     }
     return {
       v: PROTOCOL_VERSION,
       type: 'like',
       senderId,
-      senderAlias,
-      targetId,
+      senderToken,
+      targetToken,
       active: value.active,
       at: readTimestamp(value.at, Date.now()),
     };
@@ -160,15 +183,17 @@ export function parseWireMessage(bytes: Uint8Array): WireMessage | null {
 
   if (value.type === 'profile_request') {
     const senderId = readString(value.senderId, 96);
-    const senderAlias = readString(value.senderAlias, 32);
-    if (!senderId || !senderAlias) {
+    const senderToken = readToken(value.senderToken);
+    const targetToken = readToken(value.targetToken);
+    if (!senderId || !senderToken || !targetToken) {
       return null;
     }
     return {
       v: PROTOCOL_VERSION,
       type: 'profile_request',
       senderId,
-      senderAlias,
+      senderToken,
+      targetToken,
       at: readTimestamp(value.at, Date.now()),
     };
   }
@@ -185,20 +210,30 @@ export function parseIdentity(bytes: Uint8Array): IdentityResponse | null {
     return null;
   }
   const userId = readString(value.userId, 96);
+  const token = readToken(value.token);
   const alias = readString(value.alias, 32);
-  const displayName = readString(value.displayName, 60);
-  if (!userId || !alias || !displayName) {
+  if (!userId || !token || !alias) {
     return null;
   }
-  return {
+  if (value.mode !== 'crush' && value.mode !== 'open') {
+    return null;
+  }
+  const mode: DiscoveryMode = value.mode;
+  const cardName = mode === 'open' ? readString(value.cardName, 60) : null;
+  const identity: IdentityResponse = {
     v: PROTOCOL_VERSION,
     userId,
+    token,
     alias,
-    displayName,
     profileVersion: readTimestamp(value.profileVersion),
     updatedAt: readTimestamp(value.updatedAt, Date.now()),
     likesYou: value.likesYou === true,
+    mode,
   };
+  if (cardName) {
+    identity.cardName = cardName;
+  }
+  return identity;
 }
 
 export function parseProfilePayload(bytes: Uint8Array): PeerProfile | null {
@@ -225,23 +260,48 @@ export function parseProfilePayload(bytes: Uint8Array): PeerProfile | null {
     photoBase64,
     photoMime: photoBase64 ? photoMime : null,
     updatedAt: readTimestamp(value.updatedAt, Date.now()),
+    card: value.card === true,
   };
 }
 
-export function makeIdentityResponse(
-  profile: UserProfile,
-  alias: string,
-  likesYou: boolean
-): Uint8Array {
+export interface IdentityResponseInput {
+  profile: UserProfile;
+  token: string;
+  alias: string;
+  likesYou: boolean;
+  mode: DiscoveryMode;
+  cardName?: string;
+}
+
+export function makeIdentityResponse(input: IdentityResponseInput): Uint8Array {
+  const { profile, token, alias, likesYou, mode } = input;
+  const userId = profile.userId.trim();
+  const cleanAlias = alias.trim();
+  if (!userId || userId.length > 96) {
+    throw new Error('Identity user id is invalid');
+  }
+  if (!cleanAlias || cleanAlias.length > 32) {
+    throw new Error('Identity alias is invalid');
+  }
+  if (!readToken(token)) {
+    throw new Error('Identity token is invalid');
+  }
   const payload: IdentityResponse = {
     v: PROTOCOL_VERSION,
-    userId: profile.userId,
-    alias,
-    displayName: profile.displayName,
+    userId,
+    token,
+    alias: cleanAlias,
     profileVersion: profile.updatedAt,
     updatedAt: profile.updatedAt,
     likesYou,
+    mode,
   };
+  if (mode === 'open') {
+    const cardName = (input.cardName ?? firstName(profile.displayName)).trim().slice(0, 60);
+    if (cardName) {
+      payload.cardName = cardName;
+    }
+  }
   const bytes = utf8Encode(JSON.stringify(payload));
   if (bytes.length > MAX_IDENTITY_BYTES) {
     throw new Error('Identity payload is too large for a single read');
@@ -252,22 +312,30 @@ export function makeIdentityResponse(
 export function makeProfilePayload(
   profile: UserProfile,
   photoBase64: string | null,
-  photoMime: string | null
+  photoMime: string | null,
+  options: { scope?: ProfileScope } = {}
 ): Uint8Array {
+  const card = options.scope === 'card';
   const payload: ProfilePayload = {
     v: PROTOCOL_VERSION,
     userId: profile.userId,
-    displayName: profile.displayName,
+    displayName: card ? firstName(profile.displayName) || profile.displayName.trim() : profile.displayName,
     photoBase64,
     photoMime: photoBase64 ? photoMime : null,
     updatedAt: profile.updatedAt,
   };
+  if (card) {
+    payload.card = true;
+  }
   return utf8Encode(JSON.stringify(payload));
 }
 
 /** A profile without its photo, used when the photo payload would be too large. */
-export function makeTextOnlyProfilePayload(profile: UserProfile): Uint8Array {
-  return makeProfilePayload(profile, null, null);
+export function makeTextOnlyProfilePayload(
+  profile: UserProfile,
+  options: { scope?: ProfileScope } = {}
+): Uint8Array {
+  return makeProfilePayload(profile, null, null, options);
 }
 
 function writeUint16(bytes: Uint8Array, offset: number, value: number): void {

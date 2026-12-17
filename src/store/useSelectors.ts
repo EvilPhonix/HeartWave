@@ -8,6 +8,7 @@ import {
   getLiveIncomingCount,
   getNearbyPeerViews,
   getOutgoingLikeViews,
+  getUnseenIncomingCount,
   type OutgoingLikeView,
 } from '@/store/selectors';
 
@@ -40,4 +41,9 @@ export function useOutgoingLikeViews(now: number): OutgoingLikeView[] {
 export function useLiveIncomingCount(now: number): number {
   const state = useAppStore((snapshot) => snapshot);
   return useMemo(() => getLiveIncomingCount(state, now), [state, now]);
+}
+
+export function useUnseenIncomingCount(): number {
+  const state = useAppStore((snapshot) => snapshot);
+  return useMemo(() => getUnseenIncomingCount(state), [state]);
 }

@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to LoveAlarm.
+description: Suggest an improvement to HeartWave.
 labels: [enhancement]
 body:
   - type: textarea
